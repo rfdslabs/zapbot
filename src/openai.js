@@ -23,8 +23,12 @@ const OPENAI_MODELOS_IMAGEM = [
 // Só a família 2.6 devolve GIF animado (output_format: "gif") no Image API
 const OPENAI_MODELOS_GIF = ['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst'];
 
+// As vozes do /gpt -voz (endpoint v1/audio/speech)
+const OPENAI_VOZES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse'];
+
 module.exports = {
     OPENAI_MODELOS,
     OPENAI_MODELOS_GIF,
-    OPENAI_MODELOS_IMAGEM
+    OPENAI_MODELOS_IMAGEM,
+    OPENAI_VOZES
 };

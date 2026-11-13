@@ -373,6 +373,9 @@ describe('/desenhe (/desenha, /draw, /img)', () => {
 });
 
 describe('/gpt (/ai)', () => {
+    // O rodapé de status vem ligado por padrão: os testes comparam a resposta exata, sem ele
+    beforeEach(() => bot.setSetting('openai.status', false));
+
     test('sem chave: desativado', async () => {
         assert.match((await bot.responder('/gpt oi'))[0], /⚠️ API key da OpenAI não encontrada/);
     });
@@ -382,7 +385,7 @@ describe('/gpt (/ai)', () => {
         rede.responder('post', 'api.openai.com', { choices: [{ message: { content: ' Resposta! ' } }] });
 
         const citada = bot.criarMensagem({ texto: 'texto citado', de: bot.OUTRO.jid });
-        assert.deepEqual(await bot.responder('/ai resuma', { citada }), ['Resposta!']);
+        assert.deepEqual(await bot.responder('/ai resuma', { citada }), ['🤖 Resposta!']);
 
         const { cfg } = rede.chamadas.at(-1);
         assert.equal(cfg.headers.Authorization, 'Bearer sk-teste');
@@ -391,7 +394,198 @@ describe('/gpt (/ai)', () => {
         assert.equal(bot.client.chats.get(bot.GRUPO).digitando, 1);
     });
 
-    test('.env vence o setting; resposta começando com "/" ganha um 🤖', async () => {
+    test('respondendo uma foto: ela vai junto da pergunta (legenda + pergunta + imagem em base64)', async () => {
+        await bot.setSetting('openai.api.key', 'sk-teste');
+        rede.responder('post', 'api.openai.com', { choices: [{ message: { content: 'É um labrador.' } }] });
+
+        const foto = bot.criarMensagem({ texto: 'meu cachorro', de: bot.OUTRO.jid, tipo: 'image',
+            midia: { mimetype: 'image/jpeg', data: 'QUJD' } });
+        assert.deepEqual(await bot.responder('/gpt qual a raça desse cachorro?', { citada: foto }), ['🤖 É um labrador.']);
+
+        const { body } = rede.chamadas.at(-1).cfg;
+        assert.deepEqual(body.messages[1].content, [
+            { type: 'text', text: 'meu cachorro\n\nqual a raça desse cachorro?' },
+            { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,QUJD' } }
+        ]);
+
+        // Sem pergunta: descreve; só texto continua uma string
+        const semLegenda = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'image', midia: { mimetype: 'image/png', data: 'QUJD' } });
+        await bot.responder('/gpt', { citada: semLegenda });
+        assert.equal(rede.chamadas.at(-1).cfg.body.messages[1].content[0].text, 'Descreva esta imagem.');
+
+        const texto = bot.criarMensagem({ texto: 'um texto', de: bot.OUTRO.jid });
+        await bot.responder('/gpt resuma', { citada: texto });
+        assert.equal(rede.chamadas.at(-1).cfg.body.messages[1].content, 'um texto\n\nresuma');
+    });
+
+    test('foto que não dá: não baixa, formato que a OpenAI não lê, grande demais; vídeo não é foto', async () => {
+        await bot.setSetting('openai.api.key', 'sk-teste');
+        rede.responder('post', 'api.openai.com', { choices: [{ message: { content: 'ok' } }] });
+        const chamadas = () => rede.chamadas.length;
+        const antes = chamadas();
+
+        const expirada = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'image', extras: { hasMedia: true, downloadMedia: async () => null } });
+        assert.match((await bot.responder('/gpt o que é?', { citada: expirada }))[0], /❌ Não consegui baixar a imagem/);
+
+        const heic = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'image', midia: { mimetype: 'image/heic', data: 'QUJD' } });
+        assert.match((await bot.responder('/gpt o que é?', { citada: heic }))[0], /❌ A OpenAI não lê imagem image\/heic: só jpeg, png, webp, gif\./);
+
+        const enorme = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'image', midia: { mimetype: 'image/jpeg', data: 'A'.repeat(21 * 1024 * 1024) } });
+        assert.match((await bot.responder('/gpt o que é?', { citada: enorme }))[0], /❌ A imagem tem mais de 15 MB/);
+        assert.equal(chamadas(), antes, 'nada foi para a OpenAI');
+
+        // Vídeo: segue só o texto (a legenda), sem baixar nada
+        const video = bot.criarMensagem({ texto: 'legenda do vídeo', de: bot.OUTRO.jid, tipo: 'video', midia: { mimetype: 'video/mp4', data: 'QUJD' } });
+        await bot.responder('/gpt resuma', { citada: video });
+        assert.equal(rede.chamadas.at(-1).cfg.body.messages[1].content, 'legenda do vídeo\n\nresuma');
+    });
+
+    test('-status|-s (ou o setting openai.status): rodapé com os bytes TX/RX e os tokens gastos', async () => {
+        await bot.setSetting('openai.api.key', 'sk-teste');
+        rede.responder('post', 'api.openai.com/v1/chat/completions', {
+            choices: [{ message: { content: 'Oi.' } }],
+            usage: { prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 }
+        });
+
+        const [sem] = await bot.responder('/gpt oi');
+        assert.equal(sem, '🤖 Oi.');
+
+        // Os preços vêm vazios: custo n/d até o /gpt -prices (ou a atualização automática)
+        await bot.setSetting('openai.status', true);
+        assert.match((await bot.responder('/gpt oi'))[0], /_💵 custo n\/d \(rode \/gpt -prices\)_$/);
+        await bot.setSetting('openai.status', false);
+        await bot.setSetting('openai.pricing', ['gpt-4o-mini=0.15/0.6']);
+
+        // Padrão (ligado)
+        await bot.setSetting('openai.status', true);
+        assert.match((await bot.responder('/gpt oi'))[0], /📡 ⬆️/);
+        await bot.setSetting('openai.status', false);
+
+        const [com] = await bot.responder('/gpt -s oi');
+        assert.match(com, /^🤖 Oi\.\n\n_📡 ⬆️ \d+ B TX · ⬇️ \d+ B RX · 🪙 25 tokens \(📥 20 · 📤 5\)_\n_💵 ~\$0\.00000\d_$/);
+
+        // Modelo sem preço no openai.pricing: custo n/d
+        await bot.setSetting('openai.pricing', ['gpt-4.1=2/8']);
+        assert.match((await bot.responder('/gpt -s oi'))[0], /_💵 custo n\/d \(rode \/gpt -prices\)_$/);
+
+    });
+
+    test('respondendo um áudio: transcreve (v1/audio/transcriptions); com outra pergunta, o chat em cima da transcrição', async () => {
+        await bot.setSetting('openai.api.key', 'sk-teste');
+        rede.responder('post', 'api.openai.com/v1/audio/transcriptions', { text: ' olá, tudo bem? ' });
+        rede.responder('post', 'api.openai.com/v1/chat/completions', { choices: [{ message: { content: 'Um cumprimento.' } }] });
+
+        const voz = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'ptt', midia: { mimetype: 'audio/ogg; codecs=opus', data: 'QUJD' } });
+        assert.deepEqual(await bot.responder('/gpt agora transcreva isso', { citada: voz }), ['🤖 *Transcrição:*\nolá, tudo bem?']);
+
+        const { cfg } = rede.chamadas.at(-1);
+        assert.equal(rede.chamadas.at(-1).url, 'https://api.openai.com/v1/audio/transcriptions');
+        assert.equal(cfg.headers.Authorization, 'Bearer sk-teste');
+        assert.equal(cfg.body.get('model'), 'gpt-transcribe');
+        assert.equal(cfg.body.get('file').name, 'audio.ogg');
+        assert.equal(rede.chamadas.filter(c => c.url.endsWith('/chat/completions')).length, 0, 'só transcrever não chama o chat');
+
+        // Sem pergunta também só transcreve; o modelo vem do setting
+        await bot.setSetting('openai.transcribe.model', 'gpt-4o-mini-transcribe');
+        assert.deepEqual(await bot.responder('/gpt', { citada: voz }), ['🤖 *Transcrição:*\nolá, tudo bem?']);
+        assert.equal(rede.chamadas.at(-1).cfg.body.get('model'), 'gpt-4o-mini-transcribe');
+
+        // Outra pergunta: a transcrição vai junto para o chat
+        assert.deepEqual(await bot.responder('/gpt resuma esse áudio', { citada: voz }), ['🤖 Um cumprimento.']);
+        assert.equal(rede.chamadas.at(-1).cfg.body.messages[1].content,
+            'resuma esse áudio\n\nTranscrição do áudio:\nolá, tudo bem?');
+    });
+
+    test('áudio que não dá: não baixa, formato que a OpenAI não lê, grande demais, sem fala e erro da OpenAI', async () => {
+        await bot.setSetting('openai.api.key', 'sk-teste');
+        const antes = rede.chamadas.length;
+
+        const expirado = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'audio', extras: { hasMedia: true, downloadMedia: async () => null } });
+        assert.match((await bot.responder('/gpt', { citada: expirado }))[0], /❌ Não consegui baixar o áudio/);
+
+        const aac = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'audio', midia: { mimetype: 'audio/aac', data: 'QUJD' } });
+        assert.match((await bot.responder('/gpt', { citada: aac }))[0], /❌ A OpenAI não transcreve áudio audio\/aac: só ogg, mp3, m4a, wav, webm, flac\./);
+
+        const enorme = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'audio', midia: { mimetype: 'audio/mpeg', data: 'A'.repeat(35 * 1024 * 1024) } });
+        assert.match((await bot.responder('/gpt', { citada: enorme }))[0], /❌ O áudio tem mais de 25 MB/);
+        assert.equal(rede.chamadas.length, antes, 'nada foi para a OpenAI');
+
+        const mudo = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'ptt', midia: { mimetype: 'audio/ogg; codecs=opus', data: 'QUJD' } });
+        rede.responder('post', 'api.openai.com/v1/audio/transcriptions', { text: '' });
+        assert.deepEqual(await bot.responder('/gpt', { citada: mudo }), ['🤖 Não ouvi fala nenhuma nesse áudio.']);
+
+        rede.responder('post', 'api.openai.com/v1/audio/transcriptions', erroHttp(401));
+        assert.match((await bot.responder('/gpt', { citada: mudo, erroEsperado: true }))[0], /🔑 API key da OpenAI inválida/);
+    });
+
+    test('-voz: o texto digitado (ou o da mensagem respondida) vira uma nota de voz de robô (v1/audio/speech)', async () => {
+        assert.match((await bot.responder('/gpt -voz oi'))[0], /⚠️ API key da OpenAI não encontrada/);
+
+        await bot.setSetting('openai.api.key', 'sk-teste');
+        rede.responder('post', 'api.openai.com/v1/audio/speech', Buffer.from('OGGDATA'));
+
+        const r = (await bot.executar('/gpt -voz exterminar todos os humanos')).at(-1);
+        assert.ok(r.content instanceof MessageMedia);
+        assert.equal(r.content.mimetype, 'audio/ogg; codecs=opus');
+        assert.equal(r.content.data, Buffer.from('OGGDATA').toString('base64'));
+        assert.equal(r.options.sendAudioAsVoice, true);
+
+        const { url, cfg } = rede.chamadas.at(-1);
+        assert.equal(url, 'https://api.openai.com/v1/audio/speech');
+        assert.equal(cfg.headers.Authorization, 'Bearer sk-teste');
+        assert.equal(cfg.responseType, 'arraybuffer');
+        assert.deepEqual(cfg.body, {
+            model: 'gpt-4o-mini-tts', voice: 'onyx', input: 'exterminar todos os humanos', response_format: 'opus',
+            instructions: 'Fale como um robô: voz metálica, monótona e pausada, sem emoção.'
+        });
+
+        // Sem texto digitado, fala o da mensagem respondida; o -voz pode vir no meio
+        const citada = bot.criarMensagem({ texto: 'bom dia, humano', de: bot.OUTRO.jid });
+        await bot.executar('/gpt -voz', { citada });
+        assert.equal(rede.chamadas.at(-1).cfg.body.input, 'bom dia, humano');
+        // Com texto digitado e uma mensagem respondida: fala a respondida, no estilo digitado
+        await bot.executar('/gpt -voz fale como um robô meio metálico', { citada });
+        assert.equal(rede.chamadas.at(-1).cfg.body.input, 'bom dia, humano');
+        assert.equal(rede.chamadas.at(-1).cfg.body.instructions, 'fale como um robô meio metálico');
+        await bot.executar('/gpt fale -v isso aqui');
+        assert.equal(rede.chamadas.at(-1).cfg.body.input, 'fale isso aqui');
+
+        // O modelo, a voz e o estilo vêm dos settings; o tts-1 não leva o estilo
+        await bot.setSetting('openai.tts.voice', 'nova');
+        await bot.setSetting('openai.tts.model', 'tts-1');
+        await bot.executar('/gpt -voz oi');
+        assert.deepEqual(rede.chamadas.at(-1).cfg.body, { model: 'tts-1', voice: 'nova', input: 'oi', response_format: 'opus' });
+    });
+
+    test('-voz: sem texto, grande demais e erro da OpenAI (o corpo do erro vem em bytes)', async () => {
+        await bot.setSetting('openai.api.key', 'sk-teste');
+        const antes = rede.chamadas.length;
+
+        assert.deepEqual(await bot.responder('/gpt -voz'), ['❌ Use: /gpt -voz <texto> (ou responda uma mensagem de texto)']);
+        assert.match((await bot.responder(`/gpt -voz ${'a'.repeat(4097)}`))[0], /❌ O texto tem 4097 caracteres: a voz aceita até 4096\./);
+        assert.equal(rede.chamadas.length, antes, 'nada foi para a OpenAI');
+
+        rede.responder('post', 'api.openai.com/v1/audio/speech', Object.assign(new Error('Request failed with status code 400'), {
+            response: { status: 400, data: Buffer.from(JSON.stringify({ error: { message: 'voz inválida' } })) }
+        }));
+        assert.deepEqual(await bot.responder('/gpt -voz oi', { erroEsperado: true }), ['❌ Erro no /gpt: voz inválida']);
+    });
+
+    test('a resposta em Markdown chega na formatação do WhatsApp (títulos, negrito duplo, tabela)', async () => {
+        await bot.setSetting('openai.api.key', 'sk-teste');
+        rede.responder('post', 'api.openai.com/v1/chat/completions', { choices: [{ message: { content:
+            '# 🧺 O que é um conjunto?\n\nUm **conjunto** é uma coleção.\n\n| Símbolo | Significado |\n|---|---|\n| **∈** | Pertence |\n\n---\n\n* **União ∪:** tudo junto' } }] });
+
+        assert.deepEqual(await bot.responder('/gpt o que é um conjunto?'), [
+            '🤖 *🧺 O que é um conjunto?*\n\nUm *conjunto* é uma coleção.\n\n```\nSímbolo  Significado\n-------  -----------\n∈        Pertence\n```\n\n- *União ∪:* tudo junto'
+        ]);
+
+        // E o modelo é instruído a escrever para o WhatsApp
+        const sistema = rede.chamadas.at(-1).cfg.body.messages[0].content;
+        assert.match(sistema, /Formate para o WhatsApp.*\*negrito\* com um asterisco só.*Não use títulos com #, tabelas/s);
+    });
+
+    test('.env vence o setting; a resposta sempre começa com 🤖 (inclusive a que começaria com "/")', async () => {
         process.env.OPENAI_API_KEY = 'sk-env';
         try {
             rede.responder('post', 'api.openai.com', { choices: [{ message: { content: '/cache -a' } }] });
@@ -420,6 +614,229 @@ describe('/gpt (/ai)', () => {
         } finally {
             delete process.env.OPENAI_MODEL;
         }
+    });
+
+    test('-prices: lê a tabela Standard do site da OpenAI e atualiza o openai.pricing, sem tocar no que a página não tem', async () => {
+        const linha = (nome, ...v) => `[1,[[0,&quot;${nome}&quot;]${v.map(x => `,[0,${typeof x === 'string' ? `&quot;${x}&quot;` : x}]`).join('')}]]`;
+        const pagina = '<astro-island props="' + [
+            linha('gpt-4o-mini', 0.2, 0.075, 0.7),                 // mudou
+            linha('gpt-9-novo (&lt;272K context length)', 3, 0.3, '-', 12), // novo, e a faixa some do nome
+            linha('gpt-9-novo (&gt;272K context length)', 6, '-', '-', 24),  // a primeira linha vale
+            linha('gpt-9-pro', 30, '-', '-', 180),                 // pro: fora
+            linha('gpt-4o-mini-2024-07-18', 3, 0.15),              // fine-tuning (data): fora
+            linha('gpt-4o-mini-tts', 0.6, '-', 12),                // voz: fora
+            linha('gpt-4o-mini', 0.075, '-', 0.3)                  // Batch: a primeira linha vale
+        ].join(',') + '"></astro-island>';
+        rede.responder('get', 'developers.openai.com/api/docs/pricing', pagina);
+        await bot.setSetting('openai.pricing', ['gpt-4o-mini=0.15/0.6', 'meu-modelo=1/2']);
+
+        const [r] = await bot.responder('/gpt -prices');
+        assert.match(r, /1 alterado, 1 novo, 0 sem mudança/);
+        assert.match(r, /🔄 gpt-4o-mini: 0\.15\/0\.6 → \*0\.2\/0\.7\*/);
+        assert.match(r, /➕ gpt-9-novo/);
+        assert.deepEqual(bot.getSetting('openai.pricing'), ['gpt-4o-mini=0.2/0.7', 'meu-modelo=1/2', 'gpt-9-novo=3/12']);
+
+        // Sem mudança: só avisa
+        assert.match((await bot.responder('/gpt -prices'))[0], /✅ Os 2 preços já estão em dia/);
+
+        // Página sem a tabela: erro e nada muda
+        rede.responder('get', 'developers.openai.com/api/docs/pricing', '<html></html>');
+        assert.match((await bot.responder('/gpt -prices'))[0], /❌ Não consegui atualizar os preços: não achei a tabela/);
+        assert.equal(bot.getSetting('openai.pricing').length, 3);
+    });
+
+    test('atualização automática dos preços: a cada 15 dias, só com a chave e o openai.pricing.auto; aviso no rodapé com 30+', async () => {
+        const { atualizarPrecosSeVencidos } = bot.src('openaiChat');
+        const pagina = '<x props="[1,[[0,&quot;gpt-4o-mini&quot;],[0,0.3],[0,0.1],[0,0.9]]]"></x>';
+        rede.responder('get', 'developers.openai.com/api/docs/pricing', pagina);
+        const dia = 86400000;
+        const hoje = Date.now();
+
+        // Sem a chave: nada
+        assert.equal(await atualizarPrecosSeVencidos(hoje + 40 * dia), null);
+        await bot.setSetting('openai.api.key', 'sk-teste');
+
+        // Nunca atualizou (preços e data vazios, o padrão): atualiza já, sem esperar os 15 dias
+        const primeira = await atualizarPrecosSeVencidos(hoje);
+        assert.deepEqual(primeira.novos, ['gpt-4o-mini']);
+        assert.deepEqual(bot.getSetting('openai.pricing'), ['gpt-4o-mini=0.3/0.9']);
+        await bot.setSetting('openai.pricing', ['gpt-4o-mini=0.15/0.6']);
+
+        // Recém atualizado: ainda não venceu
+        await bot.setSetting('openai.pricing.updated', new Date(hoje).toISOString().slice(0, 10));
+        assert.equal(await atualizarPrecosSeVencidos(hoje + 10 * dia), null);
+
+        // Desligado pelo openai.pricing.auto: nada, mesmo vencido
+        const consultas = () => rede.chamadas.filter(c => c.url.includes('/pricing')).length;
+        const antes = consultas();
+        await bot.setSetting('openai.pricing.auto', false);
+        assert.equal(await atualizarPrecosSeVencidos(hoje + 40 * dia), null);
+        assert.equal(consultas(), antes);
+
+        // Vencido (16 dias) e ligado: atualiza e grava a data
+        await bot.setSetting('openai.pricing.auto', true);
+        const r = await atualizarPrecosSeVencidos(hoje + 16 * dia);
+        assert.equal(r.mudados.length, 1);
+        assert.ok(bot.getSetting('openai.pricing').includes('gpt-4o-mini=0.3/0.9'));
+        assert.equal(bot.getSetting('openai.pricing.updated'), new Date().toISOString().slice(0, 10));
+
+        // Falha (site fora): não mexe em nada e espera antes de tentar de novo
+        await bot.setSetting('openai.pricing.updated', '2026-01-01');
+        rede.responder('get', 'developers.openai.com/api/docs/pricing', '<html></html>');
+        assert.equal(await atualizarPrecosSeVencidos(hoje), null);
+        const n = rede.chamadas.length;
+        assert.equal(await atualizarPrecosSeVencidos(hoje + 1000), null);
+        assert.equal(rede.chamadas.length, n, 'não tenta de novo antes do intervalo');
+
+        // Preços velhos (30+ dias): o rodapé do -status avisa
+        rede.responder('post', 'api.openai.com/v1/chat/completions', { choices: [{ message: { content: 'Oi.' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } });
+        assert.match((await bot.responder('/gpt -s oi'))[0], /_⚠️ preços de \d+ dias: \/gpt -prices_$/);
+    });
+
+    test('-usage: o consumo (Usage API, chave de admin) por dia e por modelo, e os limites de agora (cabeçalhos)', async () => {
+        assert.match((await bot.responder('/gpt -usage'))[0], /⚠️ API key da OpenAI não encontrada/);
+
+        await bot.setSetting('openai.api.key', 'sk-teste');
+        await bot.setSetting('openai.admin.key', 'sk-admin-teste');
+        const dia = Math.floor(Date.parse('2026-11-07T00:00:00Z') / 1000);
+        rede.responder('get', 'api.openai.com/v1/organization/usage/completions', {
+            object: 'page',
+            has_more: false,
+            data: [
+                { object: 'bucket', start_time: dia, end_time: dia + 86400, results: [
+                    { model: 'gpt-4o-mini', input_tokens: 1000, output_tokens: 200, input_cached_tokens: 400, num_model_requests: 5 },
+                    { model: 'gpt-6-sol', input_tokens: 50, output_tokens: 10, input_cached_tokens: 0, num_model_requests: 1 }
+                ] },
+                { object: 'bucket', start_time: dia + 86400, end_time: dia + 172800, results: [
+                    { model: 'gpt-4o-mini', input_tokens: 2000, output_tokens: 300, input_cached_tokens: 0, num_model_requests: 7 }
+                ] }
+            ]
+        });
+        const item = (line_item, value) => ({ line_item, amount: { value, currency: 'usd' } });
+        const desdeCompra = Date.parse('2026-11-01T00:00:00Z') / 1000;
+        rede.responder('get', 'api.openai.com/v1/organization/costs', (url, cfg) => ({
+            has_more: false,
+            data: cfg.params.start_time === desdeCompra
+                ? [{ start_time: desdeCompra, results: [item('gpt-4o-mini, input', 1.51)] }]
+                : [
+                    { start_time: dia, results: [item('gpt-4o-mini, input', 0.0004), item('gpt-4o-mini, output', 0.0003), item('gpt-6-sol, input', 0)] },
+                    { start_time: dia + 86400, results: [item('gpt-4o-mini, input', 0.0012), item('gpt-image-2.6-flare, image', 0.04)] }
+                ]
+        }));
+        const vazio = { has_more: false, data: [{ start_time: dia, results: [] }] };
+        rede.responder('get', 'api.openai.com/v1/organization/usage/images', { has_more: false, data: [{ start_time: dia, results: [{ images: 3, num_model_requests: 2 }] }] });
+        rede.responder('get', 'api.openai.com/v1/organization/usage/audio_speeches', { has_more: false, data: [{ start_time: dia, results: [{ characters: 1200, num_model_requests: 1 }] }] });
+        rede.responder('get', 'api.openai.com/v1/organization/usage/audio_transcriptions', { has_more: false, data: [{ start_time: dia, results: [{ seconds: 42, num_model_requests: 1 }] }] });
+        rede.responder('get', 'api.openai.com/v1/organization/usage/embeddings', vazio);
+        await bot.setSetting('openai.credit.total', '10');
+        await bot.setSetting('openai.credit.since', '2026-11-01');
+        rede.responder('post', 'api.openai.com/v1/chat/completions', rede.http({
+            data: { choices: [{ message: { content: '' } }] },
+            headers: {
+                'x-ratelimit-limit-tokens': '200000', 'x-ratelimit-remaining-tokens': '199984', 'x-ratelimit-reset-tokens': '6ms',
+                'x-ratelimit-limit-requests': '5000', 'x-ratelimit-remaining-requests': '4999', 'x-ratelimit-reset-requests': '12ms'
+            }
+        }));
+
+        const [r] = await bot.responder('/gpt -usage 3');
+        assert.equal(r, [
+            '💰 *Créditos:* $1,51/$10,00 · restam *$8,49* _(gasto desde 01/11/2026)_',
+            '',
+            '📊 *Consumo da OpenAI* — últimos 3 dias',
+            '💵 Gasto: *$0,04*',
+            '🔢 3.560 tokens · entrada 3.050 (cache 400) · saída 510',
+            '🔁 13 requisições',
+            '',
+            '📅 *Por dia* _(UTC)_',
+            '• 07/11 · 1.260 tokens · 6 req · $0,0007',
+            '• 08/11 · 2.300 tokens · 7 req · $0,04',
+            '',
+            '🧠 *Por modelo*',
+            '• gpt-4o-mini · 3.500 tokens · 12 req · $0,0019',
+            '• gpt-6-sol · 60 tokens · 1 req · $0,00',
+            '',
+            '🧾 *Outros custos*',
+            '• gpt-image-2.6-flare · $0,04',
+            '',
+            '🧰 *Outros usos*',
+            '• 🖼️ Imagens · 3 imagens · 2 req',
+            '• 🔊 Voz · 1.200 caracteres · 1 req',
+            '• 🎙️ Transcrição · 42 s de áudio · 1 req',
+            '',
+            '⏱️ *Limites agora* — gpt-4o-mini',
+            '• tokens: 199.984 de 200.000 · reseta em 6ms',
+            '• requisições: 4.999 de 5.000 · reseta em 12ms'
+        ].join('\n'));
+        assert.doesNotMatch(r, /sk-/);
+
+        const consumo = rede.chamadas.find(c => c.url.includes('/organization/usage/completions'));
+        assert.equal(consumo.cfg.headers.Authorization, 'Bearer sk-admin-teste');
+        assert.equal(consumo.cfg.params.bucket_width, '1d');
+        assert.equal(consumo.cfg.params.limit, 3);
+        assert.deepEqual(consumo.cfg.params.group_by, ['model']);
+        const limites = rede.chamadas.find(c => c.url.endsWith('/chat/completions'));
+        assert.equal(limites.cfg.headers.Authorization, 'Bearer sk-teste');
+        assert.equal(limites.cfg.body.max_completion_tokens, 16);
+    });
+
+    test('-usage: sem a chave de admin só os limites (com a dica); dias inválidos; chave de admin recusada', async () => {
+        await bot.setSetting('openai.api.key', 'sk-teste');
+        rede.responder('post', 'api.openai.com/v1/chat/completions', rede.http({
+            data: { choices: [] }, headers: { 'x-ratelimit-limit-tokens': '1000', 'x-ratelimit-remaining-tokens': '10' }
+        }));
+
+        const [semAdmin] = await bot.responder('/gpt -usage');
+        assert.match(semAdmin, /^💡 _Para ver o consumo, defina a chave de admin/);
+        assert.match(semAdmin, /• tokens: 10 de 1\.000$/);
+        assert.doesNotMatch(semAdmin, /requisições/);
+
+        assert.deepEqual(await bot.responder('/gpt -u 99'), ['❌ Use: /gpt -usage [dias] (de 1 a 31; padrão 7)']);
+        assert.deepEqual(await bot.responder('/gpt -usage 0'), ['❌ Use: /gpt -usage [dias] (de 1 a 31; padrão 7)']);
+        assert.deepEqual(await bot.responder('/gpt -usage 99'), ['❌ Use: /gpt -usage [dias] (de 1 a 31; padrão 7)']);
+        assert.deepEqual(await bot.responder('/gpt -usage abc'), ['❌ Use: /gpt -usage [dias] (de 1 a 31; padrão 7)']);
+
+        await bot.setSetting('openai.admin.key', 'sk-admin-teste');
+        rede.responder('get', 'api.openai.com/v1/organization/usage/completions', erroHttp(403));
+        const [recusada] = await bot.responder('/gpt -usage', { erroEsperado: true });
+        assert.match(recusada, /^🔑 A chave de admin foi recusada\.\n💡 _A Usage API pede uma Admin key/);
+        assert.match(recusada, /⏱️ \*Limites agora\*/);
+    });
+
+    test('modelo de voz ou de transcrição que a conta não tem: o erro lista os que a chave vê e diz como trocar', async () => {
+        await bot.setSetting('openai.api.key', 'sk-teste');
+        const semModelo = (modelo) => erroHttp(400, 'HTTP 400', { data: { error: { message: `The model '${modelo}' does not exist.` } } });
+        rede.responder('get', 'api.openai.com/v1/models', { data: [{ id: 'gpt-4o' }, { id: 'whisper-1' }, { id: 'tts-1' }] });
+
+        rede.responder('post', 'api.openai.com/v1/audio/speech', semModelo('gpt-4o-mini-tts'));
+        assert.match((await bot.responder('/gpt -voz oi', { erroEsperado: true }))[0], /^❌ O modelo gpt-4o-mini-tts não existe na sua conta da OpenAI \(voz\)\.\n💡 _A sua chave vê: tts-1_\n💡 _Troque com \/set openai\.tts\.model/);
+
+        rede.responder('post', 'api.openai.com/v1/audio/transcriptions', semModelo('gpt-transcribe'));
+        const voz = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'ptt', midia: { mimetype: 'audio/ogg; codecs=opus', data: 'QUJD' } });
+        assert.match((await bot.responder('/gpt', { citada: voz, erroEsperado: true }))[0], /^❌ O modelo gpt-transcribe não existe .*\(transcrição\)\.\n💡 _A sua chave vê: whisper-1_\n💡 _Troque com \/set openai\.transcribe\.model/s);
+
+        // Sem a lista (o /v1/models também falha): só o aviso
+        rede.responder('get', 'api.openai.com/v1/models', erroHttp(500));
+        assert.match((await bot.responder('/gpt -voz oi', { erroEsperado: true }))[0], /💡 _Não achei na lista da sua chave nenhum modelo parecido\._/);
+    });
+
+    test('respondendo um documento: texto vai junto da pergunta; PDF pelo pdftotext; formato que não lê', async () => {
+        await bot.setSetting('openai.api.key', 'sk-teste');
+        rede.responder('post', 'api.openai.com/v1/chat/completions', { choices: [{ message: { content: 'ok' } }] });
+
+        const txt = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'document',
+            midia: { mimetype: 'text/plain', filename: 'notas.txt', data: Buffer.from('reunião dia 10').toString('base64') } });
+        await bot.responder('/gpt quando é a reunião?', { citada: txt });
+        assert.equal(rede.chamadas.at(-1).cfg.body.messages[1].content, 'Documento "notas.txt":\nreunião dia 10\n\nquando é a reunião?');
+
+        // PDF: o texto vem do pdftotext (o spawn falso não escreve nada no stdout: sem texto)
+        const pdf = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'document',
+            midia: { mimetype: 'application/pdf', filename: 'a.pdf', data: 'JVBERg==' } });
+        assert.deepEqual(await bot.responder('/gpt resuma', { citada: pdf }), ['❌ Não achei texto nesse documento (um PDF escaneado, talvez).']);
+        assert.equal(bot.processos.chamadas.at(-1).bin, 'pdftotext');
+
+        const docx = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'document',
+            midia: { mimetype: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', filename: 'a.docx', data: 'UEs=' } });
+        assert.match((await bot.responder('/gpt resuma', { citada: docx }))[0], /^❌ O \/gpt lê documento de texto e PDF, não application\/vnd/);
     });
 
     test('-m sem modelo: o atual e a lista dos aceitos', async () => {

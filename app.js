@@ -97,6 +97,7 @@ const { iniciarAlertasDefi } = require('./src/defi/alertas');
 const { iniciarHeartbeat } = require('./src/heartbeat');
 const { iniciarLimpezaPeriodica } = require('./src/limpeza');
 const { iniciarMonitor } = require('./src/monitor');
+const { iniciarPrecosAutomaticos } = require('./src/openaiChat');
 
 // Tarefas periódicas
 iniciarLimpezaDasMarcas();
@@ -108,5 +109,6 @@ iniciarAlertasDefi();
 iniciarAgenda();
 iniciarBackup();
 iniciarMonitor();
+iniciarPrecosAutomaticos();
 
 iniciarBot();

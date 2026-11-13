@@ -386,8 +386,10 @@ client.on('message_create', (msg) => comContextoDebug({
             if (!resolvido.quiet) await msg.reply(`🔗 Alias ${resolvido.alias} -> ${chamada}`);
         }
 
-        // As opções do comando salvo pertencem ao alvo, inclusive -h e -rm.
-        const paraParser = command.cmd === '/alias' && !/^-h(?:elp)?$/.test(args) ? '' : args;
+        // As opções do comando salvo pertencem ao alvo, inclusive -h e -rm. Nos de argumentos livres
+        // (o /carbon), o texto é do comando: um "-h" no meio do código não é a ajuda.
+        const livres = command.cmd === '/alias' || command.argumentosLivres;
+        const paraParser = livres && !/^-h(?:elp)?$/.test(args) ? '' : args;
         const opts = GetOptFromCommand(paraParser, command);
         if (command.cmd === '/watch') {
             opts.opt.help = pediuAjudaWatch(args);

@@ -2,7 +2,7 @@
  * Settings: configurações gerais na tabela `settings`, alteráveis em tempo de execução pelo /set.
  */
 
-const { OPENAI_MODELOS, OPENAI_MODELOS_GIF, OPENAI_MODELOS_IMAGEM } = require('./openai');
+const { OPENAI_MODELOS, OPENAI_MODELOS_GIF, OPENAI_MODELOS_IMAGEM, OPENAI_VOZES } = require('./openai');
 const { compilarFiltroDebug } = require('./debugOpcoes');
 const { botConfig } = require('./botConfig');
 const { APP_ENV } = require('./constantes');
@@ -470,6 +470,13 @@ const SETTINGS_SCHEMA = {
         type: 'number', min: 1, max: 10,
         desc: 'Manchetes exibidas pelo /news (o /news <quantidade> sobrepõe).'
     },
+    'openai.admin.key': {
+        default: '',
+        type: 'string',
+        allowEmpty: true,
+        secret: true,
+        desc: 'Chave de admin da OpenAI (sk-admin-...), do /gpt -usage e do saldo no rodapé; usada quando OPENAI_ADMIN_KEY não está no config/.env.'
+    },
     'openai.api.key': {
         default: '',
         type: 'string',
@@ -483,6 +490,21 @@ const SETTINGS_SCHEMA = {
         opcoes: OPENAI_MODELOS,
         desc: 'Modelo do /gpt, usado quando OPENAI_MODEL não está no config/.env (o /gpt -m lista os aceitos).'
     },
+    'openai.credit.since': {
+        default: '',
+        type: 'string',
+        allowEmpty: true,
+        desc: 'Data (AAAA-MM-DD) da compra dos créditos da OpenAI: o /gpt -usage soma o gasto desde ela para mostrar $usado/$total.',
+        validar: (v) => {
+            if (v && (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v)))) throw new Error('data inválida: use AAAA-MM-DD');
+            return v;
+        }
+    },
+    'openai.credit.total': {
+        default: 0,
+        type: 'number', min: 0, max: 100000,
+        desc: 'Total de créditos comprados na OpenAI, em dólares (a API não informa o saldo): o /gpt -usage mostra $usado/$total. 0: não mostra.'
+    },
     'openai.image.gifModel': {
         default: 'gpt-image-2.6-flare',
         type: 'string',
@@ -495,10 +517,56 @@ const SETTINGS_SCHEMA = {
         opcoes: OPENAI_MODELOS_IMAGEM,
         desc: 'Modelo de imagem do /desenhe (o /desenhe -m lista os aceitos).'
     },
+    'openai.pricing': {
+        default: [],
+        type: 'list',
+        desc: 'Preço por 1M de tokens em dólares, modelo=entrada/saída, para o custo estimado do rodapé do /gpt e do /ocr (modelo sem preço: custo n/d). Vem vazio: o /gpt -prices ou a atualização automática (openai.pricing.auto) preenche. Vale o nome exato ou o prefixo mais longo.',
+        item: (v) => {
+            if (!/^[^=\s]+=\d+(\.\d+)?\/\d+(\.\d+)?$/.test(v)) throw new Error(`preço inválido: ${v} (use modelo=entrada/saída, ex.: gpt-4o-mini=0.15/0.6)`);
+            return v;
+        }
+    },
+    'openai.pricing.auto': {
+        default: true,
+        type: 'boolean',
+        desc: 'Atualiza o openai.pricing sozinho a cada 15 dias, lendo a tabela de preços do site da OpenAI (o mesmo do /gpt -prices). Só roda com a chave da OpenAI configurada. false: só atualiza à mão.'
+    },
+    'openai.pricing.updated': {
+        default: '',
+        type: 'string',
+        allowEmpty: true,
+        desc: 'Data (AAAA-MM-DD) da última atualização do openai.pricing, gravada pelo /gpt -prices e pela atualização automática. Vazio: ainda não atualizou.'
+    },
+    'openai.status': {
+        default: true,
+        type: 'boolean',
+        desc: 'Rodapé de status nas respostas do /gpt e do /ocr: bytes enviados (TX) e recebidos (RX), tokens gastos, custo estimado e saldo (o -status|-s liga só naquela vez, se estiver desligado).'
+    },
     'openai.timeout.ms': {
         default: 60000,
         type: 'number', min: 5000, max: 300000,
         desc: 'Timeout (ms) do /gpt, usado quando OPENAI_TIMEOUT_MS não está no config/.env.'
+    },
+    'openai.transcribe.model': {
+        default: 'gpt-transcribe',
+        type: 'string',
+        desc: 'Modelo que transcreve o áudio respondido com o /gpt: o id que a sua conta da OpenAI tem (o whisper-1 sai do ar em fev/2027).'
+    },
+    'openai.tts.instructions': {
+        default: 'Fale como um robô: voz metálica, monótona e pausada, sem emoção.',
+        type: 'string',
+        desc: 'O estilo da voz do /gpt -voz (só o gpt-4o-mini-tts usa). O padrão é a voz de robô.'
+    },
+    'openai.tts.model': {
+        default: 'gpt-4o-mini-tts',
+        type: 'string',
+        desc: 'Modelo que gera a voz do /gpt -voz: o id que a sua conta da OpenAI tem. Só os gpt-4o-* seguem o estilo do openai.tts.instructions.'
+    },
+    'openai.tts.voice': {
+        default: 'onyx',
+        type: 'string',
+        opcoes: OPENAI_VOZES,
+        desc: 'A voz do /gpt -voz: alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer ou verse.'
     },
     'pixelart.maxParts': {
         default: 3,

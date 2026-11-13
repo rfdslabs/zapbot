@@ -34,7 +34,8 @@ start with `/`.
 - Shows exchange rates and price alerts: [`/cotacao`](docs/comandos/cotacao.md),
   [`/crypto`](docs/comandos/crypto.md)
 - Tracks DeFi positions (Orca, Project X, Liquidswap, Morpho, Aave V3): [`/defi`](docs/comandos/defi.md)
-- ChatGPT integration: [`/gpt`](docs/comandos/gpt.md), [`/tldr`](docs/comandos/tldr.md)
+- ChatGPT integration: [`/gpt`](docs/comandos/gpt.md) (photos, audio transcription, documents, voice replies, usage and cost), [`/ocr`](docs/comandos/ocr.md), [`/tldr`](docs/comandos/tldr.md)
+- Code snippets as editor-window images: [`/carbon`](docs/comandos/carbon.md)
 - Looks up CVEs, news and the weather: [`/cve`](docs/comandos/cve.md), [`/news`](docs/comandos/news.md),
   [`/tempo`](docs/comandos/tempo.md)
 - Backs up the database: [`/backup`](docs/comandos/backup.md)
@@ -136,6 +137,7 @@ level.
 | [`/boletos`](docs/comandos/boletos.md) | | | Picks 2 members at random to "pay a bill" |
 | [`/bot`](docs/comandos/bot.md) |  | ✅ | Bot status (24 h report and users); turns commands on/off (`-on`/`-off`) and sets who uses them: admins (`+o`/`-o`) and users (`+v`/`-v`, in any chat or only in one group, and each one's commands with `+cmd`/`-cmd`); `-reset` restores the defaults; `-status` (`-s`): last 24 h report, and `-s 06h` sends it daily; `-info` (`-i`): versions and system |
 | [`/cache`](docs/comandos/cache.md) |  | ✅ | Cache tree with sizes, message counts and cleanup |
+| [`/carbon`](docs/comandos/carbon.md) |  | ✅ | Code as an editor-window image (`dark` or `light` theme) |
 | [`/cotacao`](docs/comandos/cotacao.md) | `/cambio` | | EUR and USDT (and USD, GBP) against the Brazilian real: current, open, close and change; price alerts |
 | [`/cron`](docs/comandos/cron.md) | `/agenda`, `/lembrete` | ✅ | At the set time (`30m`, `às 18h`, `sexta 9h`...): sends a message (here or with `-to`, to one or more chats) or, as `/lembrete`, a ⏰ reminder; can repeat, be edited and paused, and run commands in the text (`{/crypto}`) |
 | [`/crypto`](docs/comandos/crypto.md) | `/bitcoio`, `/creptomoeda` | | Prices of the enabled cryptos (default: BTC, ETH, SOL and HYPE) or only the requested ones (`BTC ETH`); price alerts |
@@ -146,7 +148,7 @@ level.
 | [`/enquete`](docs/comandos/enquete.md) | `/quiz` | ✅ | Creates a native WhatsApp poll in the chat; `-r` shows the result |
 | [`/get`](docs/comandos/get.md) | `/download` | | Downloads video/audio from social networks or the replied media |
 | [`/giphy`](docs/comandos/giphy.md) | `/gif` | | A GIPHY GIF by tag, URL or ID, sent looping |
-| [`/gpt`](docs/comandos/gpt.md) | `/ai` | ✅ | Asks ChatGPT (OpenAI) |
+| [`/gpt`](docs/comandos/gpt.md) | `/ai` | ✅ | Asks ChatGPT (OpenAI): reads photos, audio and documents, answers by voice and shows the usage |
 | [`/haha`](docs/comandos/haha.md) | `/kkk`, `/rs` | | A random laugh in one of four styles; when replying, it goes on top of the message |
 | [`/help`](docs/comandos/help.md) | `/h` | | Help menu, with only the commands the requester can use |
 | [`/joke`](docs/comandos/joke.md) | `/piada`, `/humor` | | A random joke in Portuguese |
@@ -158,6 +160,7 @@ level.
 | [`/mute`](docs/comandos/mute.md) | `/mudo` | ✅ | Silences deleted, edited, status and reaction alerts (and the `/watch` ones) from a person, group or community; replying to an alert, from where it came |
 | [`/news`](docs/comandos/news.md) | | | RSS feed headlines: `-hack`, `-g1`, `-gazeta`, `-brasil` |
 | [`/noffa`](docs/comandos/noffa.md) | `/🌈`, `/🏳️‍🌈` | | Decorates the text with a rainbow |
+| [`/ocr`](docs/comandos/ocr.md) |  | ✅ | The text in a photo, read by ChatGPT |
 | [`/ping`](docs/comandos/ping.md) |  | | Checks that the bot is alive |
 | [`/pixelart`](docs/comandos/pixelart.md) | `/ansi`, `/px` | | Random ANSI/ASCII art (16colo.rs) |
 | [`/profile`](docs/comandos/profile.md) | `/perfil` | ✅ | A contact's profile picture, with the name in your address book and the phone number |

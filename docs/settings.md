@@ -60,11 +60,22 @@ e sobrevivem a reinícios. Para ver e alterar, use o [`/set`](comandos/set.md).
 | `news.gazeta` | lista | `https://www.gazetadopovo.com.br/feed/rss/brasil.xml` | Feeds RSS do `/news -gazeta` |
 | `news.hack` | lista | The Hacker News, BleepingComputer, Krebs on Security | Feeds RSS do `/news -hack` |
 | `news.max` | 1–10 | `5` | Manchetes exibidas pelo `/news` (o `/news <quantidade>` sobrepõe) |
+| `openai.admin.key` | texto (pode ser vazio) | *(vazio)* | Chave de admin da OpenAI (`sk-admin-...`), do `/gpt -usage` e do saldo no rodapé; usada quando `OPENAI_ADMIN_KEY` não está no `config/.env`. Exibida mascarada |
 | `openai.api.key` | texto (pode ser vazio) | *(vazio)* | Chave da OpenAI, usada quando `OPENAI_API_KEY` não está no `config/.env`. Exibida mascarada (`••••1234`); `/set -reset openai.api.key` apaga |
 | `openai.api.model` | texto (da lista) | `gpt-4o-mini` | Modelo do `/gpt`, usado quando `OPENAI_MODEL` não está no `config/.env`. Aceitos: os listados por `/gpt -m` |
+| `openai.credit.since` | texto (pode ser vazio) | *(vazio)* | Data (`AAAA-MM-DD`) da compra dos créditos: o `/gpt -usage` soma o gasto desde ela para mostrar `$usado/$total` |
+| `openai.credit.total` | 0–100000 | `0` | Total de créditos comprados na OpenAI, em dólares (a API não informa o saldo). `0`: não mostra o saldo |
 | `openai.image.gifModel` | texto (da lista) | `gpt-image-2.6-flare` | Modelo do `/desenhe -gif` (GIF animado). Aceitos: os listados por `/desenhe -gif -m` |
 | `openai.image.model` | texto (da lista) | `gpt-image-2` | Modelo de imagem do `/desenhe`. Aceitos: os listados por `/desenhe -m` |
+| `openai.pricing` | lista | *(vazia)* | Preço por 1M de tokens em dólares, `modelo=entrada/saída`, para o custo estimado do rodapé do `/gpt` e do `/ocr`. Preenchido pelo `/gpt -prices` ou pela atualização automática |
+| `openai.pricing.auto` | on/off | `on` | Atualiza o `openai.pricing` sozinho a cada 15 dias, lendo a tabela do site da OpenAI (só com a chave configurada) |
+| `openai.pricing.updated` | texto (pode ser vazio) | *(vazio)* | Data (`AAAA-MM-DD`) da última atualização do `openai.pricing`; gravada pelo bot |
+| `openai.status` | on/off | `on` | Rodapé com o consumo nas respostas do `/gpt` e do `/ocr`: bytes TX/RX, tokens, custo estimado e saldo (o `-s` liga só naquela vez) |
 | `openai.timeout.ms` | 5000–300000 | `60000` | Timeout do `/gpt`, usado quando `OPENAI_TIMEOUT_MS` não está no `config/.env` |
+| `openai.transcribe.model` | texto | `gpt-transcribe` | Modelo que transcreve o áudio respondido com o `/gpt` (o id que a sua conta tem) |
+| `openai.tts.instructions` | texto | `Fale como um robô: voz metálica, monótona e pausada, sem emoção.` | O estilo da voz do `/gpt -voz` (só os `gpt-4o-*` seguem) |
+| `openai.tts.model` | texto | `gpt-4o-mini-tts` | Modelo que gera a voz do `/gpt -voz` (o id que a sua conta tem) |
+| `openai.tts.voice` | texto (da lista) | `onyx` | A voz do `/gpt -voz`: `alloy`, `ash`, `ballad`, `coral`, `echo`, `fable`, `nova`, `onyx`, `sage`, `shimmer` ou `verse` |
 | `pixelart.maxParts` | 1–10 | `3` | Máximo de partes do [`/pixelart`](comandos/pixelart.md) quando a arte é mais alta que 4096 px |
 | `pixelart.packs` | lista | `chuck-norris-lvl` | Packs do 16colo.rs sorteados pelo [`/pixelart`](comandos/pixelart.md) sem argumentos |
 | `show.alert.deleted` | on/off | `on` | Avisa no seu privado quando alguém apaga uma mensagem; `off` só guarda para o `/show` |

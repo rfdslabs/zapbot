@@ -373,6 +373,32 @@
             "onlyAdmin": true
         },
         {
+            "cmd": "/carbon",
+            "usage": "/carbon [-theme|-t <dark|light>] <código>",
+            "aliases": [],
+            "help": "Desenha o código numa imagem que parece uma janela de editor (cores para comentários, textos, números e palavras-chave), feita no próprio bot. Várias linhas valem, e a cerca do Markdown (```) sai. Sem código, usa o da mensagem respondida. Até 60 linhas de 120 colunas.",
+            "cmd_opts": [
+                {
+                    "opts": [
+                        "theme",
+                        "t"
+                    ],
+                    "values": [
+                        "<dark|light>"
+                    ],
+                    "desc": "O tema de cores: dark (padrão) ou light. Só vale no começo do comando (o resto é código). Ex: /carbon -t light print(42)"
+                },
+                {
+                    "argv": [
+                        "<código>"
+                    ],
+                    "desc": "O código. Ex: /carbon console.log(\"oi\")"
+                }
+            ],
+            "argumentosLivres": true,
+            "onlyAdmin": true
+        },
+        {
             "cmd": "/cotacao",
             "usage": "/cotacao [OPÇÃO] [MOEDA...]  ou  /cotacao [MOEDA] -alerta [regra] [-to <destino>]... [-msg <texto>]  ou  /cotacao -alerta -rm <nº...|all>",
             "aliases": [
@@ -1061,12 +1087,45 @@
         },
         {
             "cmd": "/gpt",
-            "usage": "/gpt [pergunta]  ou  /gpt -model [modelo]",
+            "usage": "/gpt [-voz] [-s] [pergunta]  ou  /gpt -usage [dias]  ou  /gpt -prices  ou  /gpt -model [modelo]",
             "aliases": [
                 "/ai"
             ],
-            "help": "Pergunta ao ChatGPT (OpenAI). Respondendo uma mensagem, o texto dela entra na pergunta. Precisa de OPENAI_API_KEY no config/.env ou do setting openai.api.key.",
+            "help": "Pergunta ao ChatGPT (OpenAI). Respondendo uma mensagem, o texto dela entra na pergunta; numa foto, a foto vai junto (sem pergunta, ele descreve); num áudio, transcreve (com pergunta, responde em cima da transcrição); num documento (texto ou PDF), lê o conteúdo. A resposta vem na formatação do WhatsApp, com o consumo no rodapé (setting openai.status). Precisa de OPENAI_API_KEY no config/.env ou do setting openai.api.key.",
             "cmd_opts": [
+                {
+                    "opts": [
+                        "voz",
+                        "v"
+                    ],
+                    "values": [],
+                    "desc": "Responde com uma nota de voz (voz de robô por padrão: settings openai.tts.*). Respondendo uma mensagem, fala o texto dela, e o que você digitou vira o estilo da fala. Ex: /gpt -voz bom dia"
+                },
+                {
+                    "opts": [
+                        "status",
+                        "s"
+                    ],
+                    "values": [],
+                    "desc": "Acrescenta no rodapé o consumo da chamada: bytes enviados (TX) e recebidos (RX), tokens, custo estimado e saldo. Para deixar sempre ligado: /set openai.status true (o padrão)."
+                },
+                {
+                    "opts": [
+                        "usage",
+                        "u"
+                    ],
+                    "values": [
+                        "[dias]"
+                    ],
+                    "desc": "O consumo da OpenAI por dia e por modelo (de 1 a 31 dias; padrão 7) e os limites de agora. O consumo pede a chave de admin (OPENAI_ADMIN_KEY ou o setting openai.admin.key)."
+                },
+                {
+                    "opts": [
+                        "prices"
+                    ],
+                    "values": [],
+                    "desc": "Atualiza a tabela de preços (setting openai.pricing) pelo site da OpenAI: é a base do custo estimado no rodapé. Também roda sozinho a cada 15 dias (openai.pricing.auto)."
+                },
                 {
                     "opts": [
                         "model",
@@ -1347,6 +1406,23 @@
             ],
             "help": "Dá uma floreada no texto com emojis de arco-íris. Aceita texto ou resposta a uma mensagem.",
             "onlyAdmin": false
+        },
+        {
+            "cmd": "/ocr",
+            "usage": "/ocr [-status|-s]",
+            "aliases": [],
+            "help": "Lê o texto de uma foto pelo ChatGPT (visão) e responde com ele. Respondendo a foto, ou mandando a foto com /ocr na legenda. Precisa de OPENAI_API_KEY no config/.env ou do setting openai.api.key.",
+            "cmd_opts": [
+                {
+                    "opts": [
+                        "status",
+                        "s"
+                    ],
+                    "values": [],
+                    "desc": "Acrescenta no rodapé o consumo da chamada: bytes enviados (TX) e recebidos (RX), tokens, custo estimado e saldo. Para deixar sempre ligado: /set openai.status true (o padrão)."
+                }
+            ],
+            "onlyAdmin": true
         },
         {
             "cmd": "/ping",

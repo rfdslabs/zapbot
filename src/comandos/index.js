@@ -8,6 +8,7 @@ const { cmdBlock, cmdUnblock } = require('./block');
 const { cmdBoletos } = require('./boletos');
 const { cmdBot } = require('./bot');
 const { cmdCache } = require('./cache');
+const { cmdCarbon } = require('./carbon');
 const { cmdCotacao } = require('./cotacao');
 const { cmdCron } = require('./cron');
 const { cmdCrypto } = require('./crypto');
@@ -31,6 +32,7 @@ const { cmdMonitor } = require('./monitor');
 const { cmdMute, cmdUnmute } = require('./mute');
 const { cmdNews } = require('./news');
 const { cmdNoffa } = require('./noffa');
+const { cmdOcr } = require('./ocr');
 const { cmdPing } = require('./ping');
 const { cmdPixelArt } = require('./pixelart');
 const { cmdProfile } = require('./profile');
@@ -59,6 +61,7 @@ const HANDLERS = {
     '/boletos': cmdBoletos,
     '/bot': cmdBot,
     '/cache': cmdCache,
+    '/carbon': cmdCarbon,
     '/cotacao': cmdCotacao,
     '/cron': cmdCron,
     '/crypto': cmdCrypto,
@@ -81,6 +84,7 @@ const HANDLERS = {
     '/mute': cmdMute,
     '/news': cmdNews,
     '/noffa': cmdNoffa,
+    '/ocr': cmdOcr,
     '/ping': cmdPing,
     '/pixelart': cmdPixelArt,
     '/profile': cmdProfile,
