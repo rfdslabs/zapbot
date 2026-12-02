@@ -15,7 +15,6 @@ const foto = (extras = {}) => bot.criarMensagem({ de: OUTRO.jid, tipo: 'image', 
 beforeEach(bot.reiniciar);
 
 describe('/ocr', () => {
-    beforeEach(() => bot.setSetting('openai.status', false)); // sem o rodapé de consumo (o padrão é ligado)
 
     const chat = (texto) => rede.responder('post', 'api.openai.com/v1/chat/completions', { choices: [{ message: { content: texto } }] });
 

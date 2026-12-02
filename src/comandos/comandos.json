@@ -1091,7 +1091,7 @@
             "aliases": [
                 "/ai"
             ],
-            "help": "Pergunta ao ChatGPT (OpenAI). Respondendo uma mensagem, o texto dela entra na pergunta; numa foto, a foto vai junto (sem pergunta, ele descreve); num áudio, transcreve (com pergunta, responde em cima da transcrição); num documento (texto ou PDF), lê o conteúdo. A resposta vem na formatação do WhatsApp, com o consumo no rodapé (setting openai.status). Precisa de OPENAI_API_KEY no config/.env ou do setting openai.api.key.",
+            "help": "Pergunta ao ChatGPT (OpenAI). Respondendo uma mensagem, o texto dela entra na pergunta; numa foto, a foto vai junto (sem pergunta, ele descreve); num áudio, transcreve (com pergunta, responde em cima da transcrição); num documento (texto ou PDF), lê o conteúdo. A resposta vem na formatação do WhatsApp, e o -s mostra o consumo no rodapé (sempre, com o setting openai.status). Precisa de OPENAI_API_KEY no config/.env ou do setting openai.api.key.",
             "cmd_opts": [
                 {
                     "opts": [
@@ -1107,7 +1107,7 @@
                         "s"
                     ],
                     "values": [],
-                    "desc": "Acrescenta no rodapé o consumo da chamada: bytes enviados (TX) e recebidos (RX), tokens, custo estimado e saldo. Para deixar sempre ligado: /set openai.status true (o padrão)."
+                    "desc": "Acrescenta no rodapé o consumo da chamada: bytes enviados (TX) e recebidos (RX), tokens, custo estimado e saldo. Para deixar sempre ligado: /set openai.status true."
                 },
                 {
                     "opts": [
@@ -1419,7 +1419,7 @@
                         "s"
                     ],
                     "values": [],
-                    "desc": "Acrescenta no rodapé o consumo da chamada: bytes enviados (TX) e recebidos (RX), tokens, custo estimado e saldo. Para deixar sempre ligado: /set openai.status true (o padrão)."
+                    "desc": "Acrescenta no rodapé o consumo da chamada: bytes enviados (TX) e recebidos (RX), tokens, custo estimado e saldo. Para deixar sempre ligado: /set openai.status true."
                 }
             ],
             "onlyAdmin": true
@@ -1491,6 +1491,43 @@
                     "desc": "Ofusca telefones com 10 a 15 dígitos contínuos na saída desta execução, mantendo os cinco primeiros e os dois últimos (como +55219****44). Ex: /profile -mask /Fulano/"
                 }
             ],
+            "onlyAdmin": true
+        },
+        {
+            "cmd": "/say",
+            "usage": "/say <voz> <texto> [idioma]  ou  /say -list  ou  /say -criar <nome>",
+            "aliases": [
+                "/fale"
+            ],
+            "help": "Fala o texto numa nota de voz, por uma voz da sua conta da ElevenLabs (as clonadas inclusive). A voz é a primeira palavra do nome dela na conta, sem diferenciar maiúsculas. Sem texto, fala o da mensagem respondida. A fala sai em português; com um idioma no fim (en, ingles, jp, japones, zh, chines, espanhol, fr, alemao, italiano, ko, ru), o texto é traduzido pela OpenAI e falado nele. As vozes liberadas ficam no setting elevenlabs.voices (vazio: todas as da conta) e o tamanho do texto, no elevenlabs.maxChars. Precisa de ELEVENLABS_API_KEY no config/.env ou do setting elevenlabs.api.key.",
+            "cmd_opts": [
+                {
+                    "opts": [
+                        "list",
+                        "l"
+                    ],
+                    "values": [],
+                    "desc": "Lista as vozes liberadas e avisa das que a conta não tem."
+                },
+                {
+                    "opts": [
+                        "criar"
+                    ],
+                    "values": [
+                        "<nome>"
+                    ],
+                    "desc": "Respondendo um áudio: cria uma voz a partir dele e a libera no /say. Enviado por você ou por um dos seus números (setting elevenlabs.myNumbers), vale nota de voz, arquivo de áudio ou encaminhado, na hora. De outra pessoa, só a nota de voz gravada por ela, com o sim dela no chat (2 minutos). Ex: /say -criar rafa"
+                },
+                {
+                    "argv": [
+                        "<voz>",
+                        "<texto>",
+                        "[idioma]"
+                    ],
+                    "desc": "A voz, o que ela fala e, no fim, o idioma (padrão: português). Ex: /say lula bom dia, companheiros; /say bozo bom dia en; /say dilma boa noite japones"
+                }
+            ],
+            "argumentosLivres": true,
             "onlyAdmin": true
         },
         {

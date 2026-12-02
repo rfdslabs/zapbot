@@ -36,6 +36,7 @@ const { cmdOcr } = require('./ocr');
 const { cmdPing } = require('./ping');
 const { cmdPixelArt } = require('./pixelart');
 const { cmdProfile } = require('./profile');
+const { cmdSay } = require('./say');
 const { cmdSearch } = require('./search');
 const { cmdSet } = require('./set');
 const { cmdShow } = require('./show');
@@ -88,6 +89,7 @@ const HANDLERS = {
     '/ping': cmdPing,
     '/pixelart': cmdPixelArt,
     '/profile': cmdProfile,
+    '/say': cmdSay,
     '/search': cmdSearch,
     '/set': cmdSet,
     '/show': cmdShow,

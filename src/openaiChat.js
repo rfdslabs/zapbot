@@ -17,6 +17,7 @@ const { paraWhatsapp } = require('./util/whatsapp');
  * ecoada: o erro devolvido é só a mensagem da API.
  */
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
+const OPENAI_RESPOSTAS_URL = 'https://api.openai.com/v1/responses';
 const OPENAI_TRANSCRICAO_URL = 'https://api.openai.com/v1/audio/transcriptions';
 const OPENAI_VOZ_URL = 'https://api.openai.com/v1/audio/speech';
 const OPENAI_BASE = 'https://api.openai.com/v1';
@@ -258,6 +259,65 @@ async function rodapeDeConsumo() {
     return `\n\n${linhas.map(l => `_${l}_`).join('\n')}`;
 }
 
+const FONTES_MAX = 3;
+
+/*
+ * O texto de uma resposta da Responses API. As citações da busca vêm no meio do texto, como
+ * "([site](endereço))": saem dali e os endereços (sem o utm_source=openai) viram a lista "🔗" do fim.
+ */
+function textoDaResposta(data) {
+    const fontes = [];
+    const partes = (data.output || [])
+        .filter(item => item.type === 'message')
+        .flatMap(item => item.content || [])
+        .filter(parte => parte.type === 'output_text')
+        .map(parte => {
+            let texto = parte.text || '';
+            const citacoes = (parte.annotations || []).filter(a => a.type === 'url_citation' && a.url);
+            for (const c of citacoes) {
+                const url = c.url.replace(/[?&]utm_source=openai\b/, '');
+                if (!fontes.includes(url)) fontes.push(url);
+            }
+            // De trás para a frente, para os índices das anteriores continuarem valendo
+            for (const c of [...citacoes].sort((a, b) => b.start_index - a.start_index)) {
+                if (!Number.isInteger(c.start_index) || !Number.isInteger(c.end_index)) continue;
+                let antes = texto.slice(0, c.start_index);
+                const depois = texto.slice(c.end_index);
+                if (antes.endsWith(' ') && /^(\s|$)/.test(depois)) antes = antes.slice(0, -1);
+                texto = antes + depois;
+            }
+            return texto;
+        });
+    const texto = paraWhatsapp(partes.join('\n').trim());
+    if (!texto) return '';
+    return fontes.length ? `${texto}\n\n${fontes.slice(0, FONTES_MAX).map(url => `🔗 ${url}`).join('\n')}` : texto;
+}
+
+/*
+ * A pergunta pela Responses API com a ferramenta web_search: o modelo decide se precisa buscar.
+ * É o que deixa o /gpt responder sobre o que veio depois do treino do modelo.
+ */
+async function perguntarComBusca({ sistema, texto, imagem }) {
+    const corpo = {
+        model: envOuSetting('OPENAI_MODEL', 'openai.api.model'),
+        instructions: sistema,
+        input: [{
+            role: 'user',
+            content: [
+                { type: 'input_text', text: texto },
+                ...(imagem ? [{ type: 'input_image', image_url: `data:${imagem.mimetype};base64,${imagem.data}` }] : [])
+            ]
+        }],
+        tools: [{ type: 'web_search' }]
+    };
+    const { data } = await axios.post(OPENAI_RESPOSTAS_URL, corpo, {
+        headers: { Authorization: `Bearer ${chaveOpenAi()}` },
+        timeout: envOuSetting('OPENAI_TIMEOUT_MS', 'openai.timeout.ms')
+    });
+    contar(corpo, data, data?.usage, corpo.model);
+    return textoDaResposta(data) || '(resposta vazia)';
+}
+
 /**
  * Manda as instruções e o texto para o chat da OpenAI e devolve a resposta.
  * Em erro, registra no log (sem a chave) e lança o erro do axios.
@@ -266,9 +326,23 @@ async function rodapeDeConsumo() {
  * @param {string} o.sistema    instruções (role "system")
  * @param {string} o.texto      pergunta ou conteúdo (role "user")
  * @param {{ mimetype: string, data: string }} [o.imagem]  uma imagem (base64) que vai junto da pergunta
+ * @param {boolean} [o.web]     deixa o modelo buscar na web (Responses API); o modelo que não aceita
+ *                              a ferramenta (400) responde pelo chat simples
  * @returns {Promise<string>}
  */
-async function perguntarAoChat({ cmd, sistema, texto, imagem = null }) {
+async function perguntarAoChat({ cmd, sistema, texto, imagem = null, web = false }) {
+    if (web) {
+        try {
+            return await perguntarComBusca({ sistema, texto, imagem });
+        } catch (err) {
+            if (err.response?.status !== 400) {
+                logarErro(cmd, err);
+                throw err;
+            }
+            printInfo(`${cmd}: sem busca na web (${err.response?.data?.error?.message || err.message}), respondendo pelo chat simples`);
+        }
+    }
+
     // Com imagem, o conteúdo vira a lista de partes (texto + imagem em data URL)
     const conteudo = imagem
         ? [
@@ -295,9 +369,7 @@ async function perguntarAoChat({ cmd, sistema, texto, imagem = null }) {
         // O ChatGPT escreve em Markdown; o WhatsApp tem outra formatação (veja util/whatsapp.js)
         return paraWhatsapp(data.choices?.[0]?.message?.content) || '(resposta vazia)';
     } catch (err) {
-        // No 401 a mensagem da OpenAI traz um pedaço da chave: não vai para o log
-        const status = err.response?.status;
-        printError(`${cmd}:`, status ?? '', status === 401 ? 'API key inválida' : err.response?.data?.error?.message || err.message);
+        logarErro(cmd, err);
         throw err;
     }
 }

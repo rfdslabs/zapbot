@@ -11,7 +11,7 @@ const { MessageMedia } = require('whatsapp-web.js');
 const { concluirAviso } = require('../cliente');
 const { getCommandSyntax } = require('./base');
 const {
-    MODELO_DE_AUDIO, MODELO_DE_VOZ, apagarAviso, avisarProcessando, erroDoModelo, imagemDaMensagem, responderConsumo
+    MODELO_DE_AUDIO, MODELO_DE_VOZ, avisarProcessando, erroDoModelo, imagemDaMensagem, responderConsumo
 } = require('./openaiComum');
 const { TMP_DIR } = require('../constantes');
 const { OPENAI_MODELOS } = require('../openai');
@@ -29,6 +29,24 @@ const GPT_INSTRUCOES = 'Você é um assistente no WhatsApp. Responda de forma di
     'Formate para o WhatsApp, que não é Markdown: *negrito* com um asterisco só, _itálico_, ~tachado~, ' +
     'listas com "- " ou "1. ", código entre crases (``` para blocos). Não use títulos com #, tabelas, ' +
     'linhas "---" nem **dois asteriscos**.';
+
+/*
+ * As instruções com a data de hoje. O modelo não sabe que dia é: sem ela, supõe que está no ano em que
+ * foi treinado e chama de "dados futuros" o que já aconteceu.
+ */
+function instrucoesDoGpt({ web = false, agora = new Date() } = {}) {
+    const hoje = agora.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    const hora = agora.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+    return `${GPT_INSTRUCOES} Hoje é ${hoje}, ${hora} (horário de Brasília): use essa data como o presente. ` +
+        'Seu conhecimento pode parar antes dela: nunca trate como futuro uma data que já passou. ' +
+        (web
+            ? 'Você tem busca na web: use-a sempre que a pergunta for sobre algo recente, que muda com o tempo ' +
+              '(números, preços, notícias, cargos, resultados) ou posterior ao seu conhecimento, e responda com o que achar.'
+            : 'Dê o dado mais recente que você conhece, dizendo de quando ele é, sem recusar a pergunta.');
+}
+
+// Setting openai.web: o /gpt busca na web quando a pergunta pede
+const buscaNaWeb = () => getSetting('openai.web');
 
 const PERGUNTA_DA_FOTO = 'Descreva esta imagem.';
 
@@ -168,7 +186,7 @@ async function responderAoAudio(msg, { audio, erro }, args) {
         }
 
         const resposta = await perguntarAoChat({
-            cmd: '/gpt', sistema: GPT_INSTRUCOES, texto: `${args.trim()}\n\nTranscrição do áudio:\n${transcricao}`
+            cmd: '/gpt', web: buscaNaWeb(), sistema: instrucoesDoGpt({ web: buscaNaWeb() }), texto: `${args.trim()}\n\nTranscrição do áudio:\n${transcricao}`
         });
         await concluirAviso(msg, aviso, `🤖 ${resposta}${await rodapeDeConsumo()}`);
     } catch (err) {
@@ -223,14 +241,13 @@ async function falarTexto(msg, args, quotedMsg) {
         return;
     }
 
-    const aviso = await avisarProcessando(msg, '/gpt');
+    // Sem aviso de "Processando": a mídia não edita o aviso, e apagá-lo deixa um "mensagem apagada" no chat
     try {
         const voz = await sintetizarVoz({ cmd: '/gpt', texto, estilo });
         await msg.reply(new MessageMedia('audio/ogg; codecs=opus', voz.toString('base64'), 'voz.ogg'), null, { sendAudioAsVoice: true });
-        await apagarAviso(aviso);
         await responderConsumo(msg);
     } catch (err) {
-        await concluirAviso(msg, aviso, (await erroDoModelo(err, MODELO_DE_VOZ, '/gpt')) || erroOpenAi(err, '/gpt'));
+        await msg.reply((await erroDoModelo(err, MODELO_DE_VOZ, '/gpt')) || erroOpenAi(err, '/gpt'));
     }
 }
 
@@ -513,7 +530,7 @@ async function perguntar({ msg, args, opts, quotedMsg }) {
     const aviso = await avisarProcessando(msg, '/gpt');
     try {
         const resposta = await perguntarAoChat({
-            cmd: '/gpt', sistema: GPT_INSTRUCOES, texto: pergunta, imagem: foto?.imagem
+            cmd: '/gpt', web: buscaNaWeb(), sistema: instrucoesDoGpt({ web: buscaNaWeb() }), texto: pergunta, imagem: foto?.imagem
         });
 
         // O 🤖 na frente também garante que a resposta nunca começa com "/" (ver marcarEnviadaPeloBot)

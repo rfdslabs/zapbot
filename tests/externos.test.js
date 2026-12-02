@@ -373,8 +373,9 @@ describe('/desenhe (/desenha, /draw, /img)', () => {
 });
 
 describe('/gpt (/ai)', () => {
-    // O rodapé de status vem ligado por padrão: os testes comparam a resposta exata, sem ele
-    beforeEach(() => bot.setSetting('openai.status', false));
+    // A busca na web (Responses API) vem ligada: estes testes são do chat simples; ela tem os dela abaixo
+    beforeEach(() => bot.setSetting('openai.web', false));
+
 
     test('sem chave: desativado', async () => {
         assert.match((await bot.responder('/gpt oi'))[0], /⚠️ API key da OpenAI não encontrada/);
@@ -392,6 +393,65 @@ describe('/gpt (/ai)', () => {
         assert.equal(cfg.body.messages[1].content, 'texto citado\n\nresuma');
         assert.equal(cfg.timeout, 60000);
         assert.equal(bot.client.chats.get(bot.GRUPO).digitando, 1);
+    });
+
+    test('as instruções levam a data de hoje: o modelo não a conhece e supõe o ano em que foi treinado', async () => {
+        await bot.setSetting('openai.api.key', 'sk-teste');
+        rede.responder('post', 'api.openai.com', { choices: [{ message: { content: 'ok' } }] });
+        await bot.responder('/gpt que dia é hoje?');
+
+        const sistema = rede.chamadas.at(-1).cfg.body.messages[0].content;
+        const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+        assert.ok(sistema.includes(`Hoje é ${hoje}`), sistema);
+    });
+
+    describe('busca na web (setting openai.web, o padrão)', () => {
+        const resposta = (texto, annotations = []) => ({
+            output: [
+                { type: 'web_search_call', status: 'completed' },
+                { type: 'message', content: [{ type: 'output_text', text: texto, annotations }] }
+            ],
+            usage: { input_tokens: 100, output_tokens: 10, total_tokens: 110 }
+        });
+
+        beforeEach(async () => {
+            await bot.setSetting('openai.web', true);
+            await bot.setSetting('openai.api.key', 'sk-teste');
+        });
+
+        test('vai pela Responses API com a ferramenta web_search; as citações viram a lista de fontes', async () => {
+            const texto = 'O desemprego foi de 5,2%. ([ebc.com.br](https://ebc.com.br/a?utm_source=openai)) Caiu.';
+            const inicio = texto.indexOf('(['), fim = texto.indexOf('))') + 2;
+            rede.responder('post', 'api.openai.com/v1/responses', resposta(texto, [
+                { type: 'url_citation', start_index: inicio, end_index: fim, url: 'https://ebc.com.br/a?utm_source=openai' }
+            ]));
+
+            assert.deepEqual(await bot.responder('/gpt desemprego hoje?'), ['🤖 O desemprego foi de 5,2%. Caiu.\n\n🔗 https://ebc.com.br/a']);
+
+            const { url, cfg } = rede.chamadas.at(-1);
+            assert.equal(url, 'https://api.openai.com/v1/responses');
+            assert.deepEqual(cfg.body.tools, [{ type: 'web_search' }]);
+            assert.equal(cfg.body.input[0].content[0].text, 'desemprego hoje?');
+            assert.match(cfg.body.instructions, /Hoje é .*busca na web/);
+        });
+
+        test('sem busca na resposta: só o texto, sem fontes; a foto vai como input_image', async () => {
+            rede.responder('post', 'api.openai.com/v1/responses', { output: [{ type: 'message', content: [{ type: 'output_text', text: 'É um gato.' }] }] });
+            const citada = bot.criarMensagem({ de: bot.OUTRO.jid, tipo: 'image', midia: new MessageMedia('image/jpeg', 'QUJD') });
+            assert.deepEqual(await bot.responder('/gpt o que é?', { citada }), ['🤖 É um gato.']);
+            assert.deepEqual(rede.chamadas.at(-1).cfg.body.input[0].content[1], { type: 'input_image', image_url: 'data:image/jpeg;base64,QUJD' });
+        });
+
+        test('modelo que não aceita a busca (400): responde pelo chat simples', async () => {
+            rede.responder('post', 'api.openai.com/v1/responses', bot.erroHttp(400));
+            rede.responder('post', 'api.openai.com/v1/chat/completions', { choices: [{ message: { content: 'Sem busca.' } }] });
+            assert.deepEqual(await bot.responder('/gpt oi'), ['🤖 Sem busca.']);
+        });
+    });
+
+    test('o rodapé de status vem desligado por padrão', async () => {
+        await bot.reiniciar();
+        assert.equal(bot.getSetting('openai.status'), false);
     });
 
     test('respondendo uma foto: ela vai junto da pergunta (legenda + pergunta + imagem em base64)', async () => {
@@ -456,7 +516,7 @@ describe('/gpt (/ai)', () => {
         await bot.setSetting('openai.status', false);
         await bot.setSetting('openai.pricing', ['gpt-4o-mini=0.15/0.6']);
 
-        // Padrão (ligado)
+        // Ligado pelo setting
         await bot.setSetting('openai.status', true);
         assert.match((await bot.responder('/gpt oi'))[0], /📡 ⬆️/);
         await bot.setSetting('openai.status', false);
@@ -524,7 +584,10 @@ describe('/gpt (/ai)', () => {
         await bot.setSetting('openai.api.key', 'sk-teste');
         rede.responder('post', 'api.openai.com/v1/audio/speech', Buffer.from('OGGDATA'));
 
-        const r = (await bot.executar('/gpt -voz exterminar todos os humanos')).at(-1);
+        // Só a nota de voz: sem aviso de "Processando" (apagá-lo deixa um "mensagem apagada" no chat)
+        const enviadas = await bot.executar('/gpt -voz exterminar todos os humanos');
+        assert.equal(enviadas.length, 1);
+        const r = enviadas[0];
         assert.ok(r.content instanceof MessageMedia);
         assert.equal(r.content.mimetype, 'audio/ogg; codecs=opus');
         assert.equal(r.content.data, Buffer.from('OGGDATA').toString('base64'));

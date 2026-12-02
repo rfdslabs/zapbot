@@ -271,7 +271,7 @@ describe('/set (/config)', () => {
             'openai.admin.key', 'openai.api.key', 'openai.api.model', 'openai.credit.since', 'openai.credit.total',
             'openai.image.gifModel', 'openai.image.model', 'openai.pricing', 'openai.pricing.auto', 'openai.pricing.updated',
             'openai.status', 'openai.timeout.ms', 'openai.transcribe.model', 'openai.tts.instructions', 'openai.tts.model',
-            'openai.tts.voice'
+            'openai.tts.voice', 'openai.web'
         ]);
         assert.deepEqual(chaves((await bot.responder('/set /^show\\./'))[0]), ['show.alert.deleted', 'show.alert.edited', 'show.alert.reaction', 'show.alert.status', 'show.delayMs', 'show.max']);
         assert.deepEqual(chaves((await bot.responder('/set /max$/'))[0]).length > 3, true);

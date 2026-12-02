@@ -114,7 +114,7 @@ function formatarValorSetting(value, sep = ', ', secret = false) {
 const valorCru = (args, key) => args.slice(args.indexOf(key) + key.length).trim().replace(/^(["'])([\s\S]*)\1$/, '$2');
 
 // Chaves que só o dono altera, mesmo que um admin extra use o /set
-const SO_O_DONO = ['bot.admins', 'bot.users'];
+const SO_O_DONO = ['bot.admins', 'bot.users', 'elevenlabs.myNumbers'];
 
 // Listas de pessoas: aceitam o nome do contato além do número, e mostram o nome
 const DE_PESSOAS = ['bot.admins', 'bot.users'];

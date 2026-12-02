@@ -348,6 +348,55 @@ const SETTINGS_SCHEMA = {
         validar: validarUrlFeed,
         desc: 'RPC da Solana usado pelo /defi (o público limita as consultas; um RPC próprio costuma ter a chave na URL).'
     },
+    'elevenlabs.api.key': {
+        default: '',
+        type: 'string',
+        allowEmpty: true,
+        secret: true,
+        desc: 'Chave da ElevenLabs (/say), usada quando ELEVENLABS_API_KEY não está no config/.env.'
+    },
+    'elevenlabs.maxChars': {
+        default: 500,
+        type: 'number', min: 1, max: 5000,
+        desc: 'Tamanho máximo do texto do /say: a ElevenLabs cobra por caractere falado.'
+    },
+    'elevenlabs.model': {
+        default: 'eleven_v4',
+        type: 'string',
+        desc: 'Modelo de voz da ElevenLabs usado pelo /say (o eleven_v4 é o mais expressivo; o eleven_multilingual_v2 é o anterior).'
+    },
+    'elevenlabs.myNumbers': {
+        default: [],
+        type: 'list',
+        desc: 'Os seus outros números de WhatsApp (com DDI, ex.: 5521999999999): a nota de voz enviada por eles vale como sua no /say -criar, sem pedir autorização. Só o dono altera.',
+        item: telefoneDoItem
+    },
+    'elevenlabs.similarity': {
+        default: 85,
+        type: 'number', min: 0, max: 100,
+        desc: 'Fidelidade do /say à voz original, em % (similarity_boost): mais alto, mais parecido, mas carrega os ruídos da gravação.'
+    },
+    'elevenlabs.speed': {
+        default: 100,
+        type: 'number', min: 70, max: 120,
+        desc: 'Velocidade da fala do /say, em % (100 é a normal).'
+    },
+    'elevenlabs.stability': {
+        default: 40,
+        type: 'number', min: 0, max: 100,
+        desc: 'Estabilidade da fala do /say, em %: mais baixo, mais emoção e variação (e menos previsível); mais alto, mais uniforme e monótona.'
+    },
+    'elevenlabs.style': {
+        default: 30,
+        type: 'number', min: 0, max: 100,
+        desc: 'Exagero do estilo da voz no /say, em % (style): realça o jeito de falar do original; alto demais deixa a fala instável.'
+    },
+    'elevenlabs.voices': {
+        default: ['lula', 'bozo', 'eneas', 'brown', 'dilma'],
+        type: 'list',
+        desc: 'Vozes liberadas no /say: a primeira palavra do nome de cada voz na conta da ElevenLabs. Vazio: todas as da conta.',
+        item: (v) => v.toLowerCase()
+    },
     'email.alerts': {
         default: true,
         type: 'boolean',
@@ -538,9 +587,9 @@ const SETTINGS_SCHEMA = {
         desc: 'Data (AAAA-MM-DD) da última atualização do openai.pricing, gravada pelo /gpt -prices e pela atualização automática. Vazio: ainda não atualizou.'
     },
     'openai.status': {
-        default: true,
+        default: false,
         type: 'boolean',
-        desc: 'Rodapé de status nas respostas do /gpt e do /ocr: bytes enviados (TX) e recebidos (RX), tokens gastos, custo estimado e saldo (o -status|-s liga só naquela vez, se estiver desligado).'
+        desc: 'Rodapé de status nas respostas do /gpt e do /ocr: bytes enviados (TX) e recebidos (RX), tokens gastos, custo estimado e saldo. Desligado, o -status|-s liga só naquela vez.'
     },
     'openai.timeout.ms': {
         default: 60000,
@@ -567,6 +616,11 @@ const SETTINGS_SCHEMA = {
         type: 'string',
         opcoes: OPENAI_VOZES,
         desc: 'A voz do /gpt -voz: alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer ou verse.'
+    },
+    'openai.web': {
+        default: true,
+        type: 'boolean',
+        desc: 'O /gpt busca na web quando a pergunta pede (dado recente, notícia, preço) e lista as fontes. A OpenAI cobra cada busca à parte dos tokens.'
     },
     'pixelart.maxParts': {
         default: 3,

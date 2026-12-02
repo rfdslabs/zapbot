@@ -11,7 +11,7 @@ também valem.
 
 | Opção | Valor | Descrição |
 |---|---|---|
-| `-status`, `-s` | | Acrescenta no rodapé o consumo da chamada (bytes, tokens, custo estimado e saldo). Com o setting `openai.status` ligado (o padrão), ele já aparece sempre |
+| `-status`, `-s` | | Acrescenta no rodapé o consumo da chamada (bytes, tokens, custo estimado e saldo). Com o setting `openai.status` ligado, ele aparece sempre |
 
 Detalhes:
 

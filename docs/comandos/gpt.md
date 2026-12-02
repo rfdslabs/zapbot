@@ -24,7 +24,7 @@ entra antes da pergunta. Enquanto espera, o bot aparece como "digitando..." e mo
 | Opção | Valor | Descrição |
 |---|---|---|
 | `-voz`, `-v` | | Responde com uma nota de voz. Respondendo uma mensagem, fala o texto dela (ou a transcrição, se for áudio), e o que você digitou vira o estilo da fala |
-| `-status`, `-s` | | Acrescenta no rodapé o consumo da chamada. Com o setting `openai.status` ligado (o padrão), ele já aparece sempre |
+| `-status`, `-s` | | Acrescenta no rodapé o consumo da chamada. Com o setting `openai.status` ligado, ele aparece sempre |
 | `-usage`, `-u` | `[dias]` | O consumo da OpenAI por dia e por modelo (de 1 a 31 dias; padrão 7) e os limites de agora. Veja [Consumo e saldo](#consumo-e-saldo) |
 | `-prices` | | Atualiza o setting `openai.pricing` pela tabela de preços do site da OpenAI |
 | `-model`, `-m` | `[modelo]` | Sem modelo, mostra o atual e a lista dos aceitos; com modelo, troca (setting `openai.api.model`) |
@@ -61,10 +61,29 @@ WhatsApp e ainda converte o que vier: títulos viram negrito, `**negrito**` vira
 viram `texto (endereço)` e tabelas viram um bloco de código alinhado. Toda resposta começa com
 `🤖`, o que também impede que ela seja lida como comando.
 
+## Busca na web
+
+O modelo só conhece o mundo até a data em que foi treinado (o `gpt-4o-mini`, até outubro de 2023).
+Por isso o `/gpt` manda junto a data de hoje e, com o setting `openai.web` ligado (o padrão), deixa o
+modelo buscar na web quando a pergunta pede: um número recente, uma notícia, um preço. A resposta
+termina com os endereços consultados:
+
+```text
+🤖 A taxa de desemprego foi de 5,2% no terceiro trimestre de 2026, segundo o IBGE.
+
+🔗 https://agenciabrasil.ebc.com.br/...
+```
+
+- A pergunta vai pela Responses API (`v1/responses`) com a ferramenta `web_search`; quem decide se
+  busca é o modelo. O modelo que não aceita a ferramenta responde pelo chat simples, sem busca.
+- A OpenAI cobra cada busca à parte, além dos tokens (as páginas lidas entram como tokens de
+  entrada). O custo do rodapé conta só os tokens.
+- `/set openai.web false` desliga: o `/gpt` volta a responder só com o que o modelo sabe.
+
 ## Consumo e saldo
 
-Com o setting `openai.status` ligado (o padrão), cada resposta do `/gpt` e do `/ocr` termina com
-um rodapé como este:
+Com o `-s` (ou o setting `openai.status` ligado), a resposta do `/gpt` e do `/ocr` termina com um
+rodapé como este:
 
 ```text
 📡 ⬆️ 471 B TX · ⬇️ 51 B RX · 🪙 25 tokens (📥 20 · 📤 5)
@@ -75,7 +94,7 @@ um rodapé como este:
   preços são lidos do site da OpenAI pelo `/gpt -prices` e, sozinhos, a cada 15 dias
   (`openai.pricing.auto`). Modelo sem preço mostra `custo n/d`.
 - O saldo só aparece com a chave de admin e o `openai.credit.total`, descritos abaixo.
-- `/set openai.status false` desliga o rodapé; o `-s` liga só naquela vez.
+- O rodapé vem desligado: `/set openai.status true` liga em toda resposta; o `-s` liga só naquela vez.
 
 O `/gpt -usage` mostra o consumo por dia e por modelo, o gasto em dólares, os outros usos
 (imagens, voz, transcrição) e os limites de agora da sua chave. O consumo vem da Usage API da

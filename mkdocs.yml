@@ -108,6 +108,7 @@ nav:
       - /ping: comandos/ping.md
       - /pixelart: comandos/pixelart.md
       - /profile: comandos/profile.md
+      - /say: comandos/say.md
       - /search: comandos/search.md
       - /set: comandos/set.md
       - /show: comandos/show.md

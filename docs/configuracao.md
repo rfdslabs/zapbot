@@ -42,6 +42,7 @@ configuração.
 | Comando | Serviço | Chave |
 |---|---|---|
 | `/gpt`, `/tldr` | [OpenAI](https://platform.openai.com/) (pago por uso) | `OPENAI_API_KEY` ou setting `openai.api.key` |
+| `/say` | [ElevenLabs](https://elevenlabs.io/) (cota de caracteres do plano) | `ELEVENLABS_API_KEY` ou setting `elevenlabs.api.key` |
 | `/giphy` | [GIPHY](https://developers.giphy.com/) (chave beta: 100 chamadas/hora) | `GIPHY_API_KEY` ou setting `giphy.api.key` |
 | `/traduzir` | [Google Cloud Translation](https://cloud.google.com/translate) (cota mensal grátis, depois pago por caractere) | `GOOGLE_TRANSLATE_API_KEY` ou setting `traduzir.api.key` |
 | `/tempo` | [Open-Meteo](https://open-meteo.com/) | — |
@@ -84,6 +85,12 @@ para trocar pelo WhatsApp com `/set` sem reiniciar.
 | Variável | Exemplo | Descrição |
 |---|---|---|
 | `MORPHO_WALLET_ADDRESS` | `0x1234...abcd` | Carteira (endereço público, `0x` e 40 caracteres hexadecimais) consultada pelo [`/defi morpho`](comandos/defi.md#morpho) quando não há carteira cadastrada (`/defi morpho -wallet`). Se estiver vazia, o bot usa o setting `defi.morpho.wallet`. Nunca coloque aqui chave privada nem seed: a consulta é só de leitura. |
+
+## ElevenLabs (opcional)
+
+| Variável | Exemplo | Descrição |
+|---|---|---|
+| `ELEVENLABS_API_KEY` | | Chave da ElevenLabs usada pelo [`/say`](comandos/say.md) ([elevenlabs.io](https://elevenlabs.io/app/settings/api-keys)). Se estiver vazia, o bot usa o setting `elevenlabs.api.key` (`/set elevenlabs.api.key <chave>`). A chave precisa das permissões de ler as vozes e de text-to-speech. |
 
 ## GIPHY (opcional)
 

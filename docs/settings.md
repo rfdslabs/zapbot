@@ -41,6 +41,15 @@ e sobrevivem a reinícios. Para ver e alterar, use o [`/set`](comandos/set.md).
 | `defi.morpho.chains` | lista | `8453` | Redes (chain id) em que o [`/defi morpho`](comandos/defi.md#morpho) procura as posições: `8453` (Base), `1` (Ethereum)... |
 | `defi.morpho.wallet` | texto (pode ser vazio) | *(vazio)* | Carteira do [`/defi morpho`](comandos/defi.md#morpho) quando não há carteira cadastrada, usada quando `MORPHO_WALLET_ADDRESS` não está no `config/.env` |
 | `defi.solana.rpc` | URL | `https://api.mainnet-beta.solana.com` | RPC da Solana usado pelo [`/defi`](comandos/defi.md#rpc-da-solana). Exibido mascarado (a URL costuma levar a chave) |
+| `elevenlabs.api.key` | texto (pode ser vazio) | *(vazio)* | Chave da ElevenLabs do [`/say`](comandos/say.md), usada quando `ELEVENLABS_API_KEY` não está no `config/.env`. Exibida mascarada |
+| `elevenlabs.maxChars` | 1–5000 | `500` | Tamanho máximo do texto do `/say` (a ElevenLabs cobra por caractere) |
+| `elevenlabs.model` | texto | `eleven_v4` | Modelo de voz da ElevenLabs usado pelo `/say` (o `eleven_multilingual_v2` é o anterior) |
+| `elevenlabs.myNumbers` | lista | *(vazia)* | Os seus outros números de WhatsApp (com DDI): o áudio enviado por eles (nota de voz, arquivo ou encaminhado) vale como seu no [`/say -criar`](comandos/say.md#criar-uma-voz), sem pedir autorização. Só o dono altera |
+| `elevenlabs.similarity` | 0–100 | `85` | Fidelidade à voz original, em %: mais alto, mais parecido, mas carrega os ruídos da gravação |
+| `elevenlabs.speed` | 70–120 | `100` | Velocidade da fala, em % (100 é a normal) |
+| `elevenlabs.stability` | 0–100 | `40` | Estabilidade da fala, em %: mais baixo, mais emoção e variação; mais alto, mais uniforme |
+| `elevenlabs.style` | 0–100 | `30` | Exagero do estilo da voz, em %: realça o jeito de falar do original; alto demais deixa a fala instável |
+| `elevenlabs.voices` | lista | `lula`, `bozo`, `eneas`, `brown`, `dilma` | Vozes liberadas no `/say`: a primeira palavra do nome de cada voz na conta. Vazia: todas as da conta |
 | `email.alerts` | on/off | `on` | Alertas por e-mail (crash, queda, reconexão...) pelo SMTP do QR Code. Veja [Alertas por e-mail](emails.md#alertas-por-e-mail) |
 | `enquete.retentionDays` | 1–365 | `90` | Dias que as enquetes e os votos ficam guardados para o [`/enquete -r`](comandos/enquete.md#resultado) |
 | `flood.intervalCommand` | 1–3600 | `2` | Proteção contra flood: a janela, em segundos, em que se conta o `flood.maxCommandRepeated`, e quanto tempo o bot ignora quem passou do limite. Veja [Proteção contra flood](comandos/bot.md#proteção-contra-flood) |
@@ -70,12 +79,13 @@ e sobrevivem a reinícios. Para ver e alterar, use o [`/set`](comandos/set.md).
 | `openai.pricing` | lista | *(vazia)* | Preço por 1M de tokens em dólares, `modelo=entrada/saída`, para o custo estimado do rodapé do `/gpt` e do `/ocr`. Preenchido pelo `/gpt -prices` ou pela atualização automática |
 | `openai.pricing.auto` | on/off | `on` | Atualiza o `openai.pricing` sozinho a cada 15 dias, lendo a tabela do site da OpenAI (só com a chave configurada) |
 | `openai.pricing.updated` | texto (pode ser vazio) | *(vazio)* | Data (`AAAA-MM-DD`) da última atualização do `openai.pricing`; gravada pelo bot |
-| `openai.status` | on/off | `on` | Rodapé com o consumo nas respostas do `/gpt` e do `/ocr`: bytes TX/RX, tokens, custo estimado e saldo (o `-s` liga só naquela vez) |
+| `openai.status` | on/off | `off` | Rodapé com o consumo nas respostas do `/gpt` e do `/ocr`: bytes TX/RX, tokens, custo estimado e saldo (o `-s` liga só naquela vez) |
 | `openai.timeout.ms` | 5000–300000 | `60000` | Timeout do `/gpt`, usado quando `OPENAI_TIMEOUT_MS` não está no `config/.env` |
 | `openai.transcribe.model` | texto | `gpt-transcribe` | Modelo que transcreve o áudio respondido com o `/gpt` (o id que a sua conta tem) |
 | `openai.tts.instructions` | texto | `Fale como um robô: voz metálica, monótona e pausada, sem emoção.` | O estilo da voz do `/gpt -voz` (só os `gpt-4o-*` seguem) |
 | `openai.tts.model` | texto | `gpt-4o-mini-tts` | Modelo que gera a voz do `/gpt -voz` (o id que a sua conta tem) |
 | `openai.tts.voice` | texto (da lista) | `onyx` | A voz do `/gpt -voz`: `alloy`, `ash`, `ballad`, `coral`, `echo`, `fable`, `nova`, `onyx`, `sage`, `shimmer` ou `verse` |
+| `openai.web` | on/off | `on` | O `/gpt` busca na web quando a pergunta pede (dado recente, notícia, preço) e lista as fontes no fim. A OpenAI cobra cada busca à parte dos tokens |
 | `pixelart.maxParts` | 1–10 | `3` | Máximo de partes do [`/pixelart`](comandos/pixelart.md) quando a arte é mais alta que 4096 px |
 | `pixelart.packs` | lista | `chuck-norris-lvl` | Packs do 16colo.rs sorteados pelo [`/pixelart`](comandos/pixelart.md) sem argumentos |
 | `show.alert.deleted` | on/off | `on` | Avisa no seu privado quando alguém apaga uma mensagem; `off` só guarda para o `/show` |

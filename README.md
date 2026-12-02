@@ -164,6 +164,7 @@ level.
 | [`/ping`](docs/comandos/ping.md) |  | | Checks that the bot is alive |
 | [`/pixelart`](docs/comandos/pixelart.md) | `/ansi`, `/px` | | Random ANSI/ASCII art (16colo.rs) |
 | [`/profile`](docs/comandos/profile.md) | `/perfil` | ✅ | A contact's profile picture, with the name in your address book and the phone number |
+| [`/say`](docs/comandos/say.md) | `/fale` | ✅ | Speaks the text as a voice note, in a voice from your ElevenLabs account (cloned ones included) |
 | [`/search`](docs/comandos/search.md) | `/buscar` | ✅ | Searches the WhatsApp Web history, not just the cache: in this chat or, in your private chat, in all of them (`-N` for more); `-mask` hides phone numbers |
 | [`/set`](docs/comandos/set.md) | `/config` | ✅ | Lists and changes the settings; `-a`/`-rem` add and remove list items (e.g. `bot.admins` and `bot.users`) |
 | [`/show`](docs/comandos/show.md) |  | ✅ | In private, lists the cache; shows deleted messages again, edits (`-e`), statuses (`-s`) and removed or changed reactions (`-r`); `-q` searches (text or regex) and `-mask` hides phone numbers |
