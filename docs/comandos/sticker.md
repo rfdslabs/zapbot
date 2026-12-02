@@ -28,6 +28,7 @@ segundos a partir do `-ss` (ou do início). Enquanto baixa e converte, o bot mos
 | Opção | Valor | Descrição |
 |---|---|---|
 | `-txt` | `<texto>` | Figurinha animada com o texto, sem precisar responder nada. Veja [Figurinha de texto](#figurinha-de-texto) |
+| `-say` | `<voz> <texto> [idioma]` | Figurinha com som, na voz da ElevenLabs. Veja [Figurinha com som](#figurinha-com-som) |
 | `-bg` | `<cor>` | Com `-txt`: a cor de fundo, em `#RRGGBB` (padrão `#FFFFFF`, branco) |
 | `-fg` | `<cor>` | Com `-txt`: a cor da letra, em `#RRGGBB` (padrão `#000000`, preto) |
 | `-startSec`, `-ss` | `<tempo>` | Vídeo: começa neste ponto (padrão 0) e pega os 6 s seguintes. Em segundos (`12`, `1.5`) ou em `min:seg` (`01:12`). Com `-` na frente, conta do final (`-10`) |
@@ -57,3 +58,29 @@ fica do maior tamanho que cabe.
 - Como é feita: o bot desenha os dois quadros em PNG (512x512) e o `ffmpeg` junta num WebP animado,
   que o WhatsApp aceita como figurinha sem conversão. Nome e autor vêm dos mesmos settings
   `sticker.name` e `sticker.author`.
+
+## Figurinha com som
+
+O `-say` põe som na figurinha: o texto falado por uma voz da sua conta da ElevenLabs (as mesmas do
+[`/say`](say.md)) toca quando alguém toca na figurinha. Só para admins: cada fala gasta a cota da
+ElevenLabs.
+
+```text
+(reply numa figurinha)           /sticker -say lula bom dia, companheiros   → a mesma figurinha, com som
+(reply numa foto ou vídeo)       /sticker -say bozo tá ok?
+(reply num vídeo)                /sticker -ss 5 -say dilma olha isso
+/sticker -txt Fodase! -say bozo                → a figurinha de texto, falando "Fodase!"
+/sticker -txt Bom dia! -say lula bom dia en    → falando em inglês
+/sticker -say lula bom dia                     → sem imagem: "bom dia" vira a figurinha de texto
+(reply num texto)                /sticker -say dilma                        → o texto respondido
+```
+
+- **Respondendo uma figurinha**, ela volta igual (animada continua animada), agora com o som.
+- O `-say` vai até o fim da linha, como o `-txt`: o resto é a voz, o texto e, no fim, o idioma
+  (como no `/say`: traduz e fala em outro idioma). Com `-txt` e `-say`, cada um termina onde o outro
+  começa; sem texto no `-say`, ele fala o do `-txt`.
+- O som tem no máximo 30 s (o WhatsApp toca três vezes seguidas). O texto vai até o
+  `elevenlabs.maxChars`.
+- **Onde o WhatsApp ainda não aceita** figurinha com som (o recurso é liberado aos poucos, por conta,
+  e não vale em canal nem no Status), vai a figurinha e, logo abaixo, o som como nota de voz
+  respondendo a ela; o bot avisa o porquê uma vez.

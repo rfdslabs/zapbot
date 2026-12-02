@@ -9,6 +9,7 @@ const fs = require('fs-extra');
 
 const { formatarErroComando, getCommandSyntax } = require('./base');
 const { concluirAviso } = require('../cliente');
+const { responderFigurinhaComSom } = require('../figurinhaComSom');
 const { BIN_FFMPEG, BIN_FFPROBE, BIN_YT, CACHE_DIR, GET_MAX_CONCURRENT, TMP_DIR } = require('../constantes');
 const { printDebug, printError, printInfo } = require('../log');
 const { STICKER_ANIMADO_MAX_BYTES, TENTATIVAS_STICKER, argsDoFfmpeg, enquadrarSticker, thumbnailDoLink } = require('../midia');
@@ -22,6 +23,12 @@ let getEmAndamento = 0;
 const MSG_STICKER = { sendMediaAsSticker: true };
 const MSG_DOCUMENTO = { caption: '📥 Aqui está a mídia para download.', sendMediaAsDocument: true };
 
+// A figurinha; com som (o -say do /sticker), a figurinha com som
+function enviarFigurinha(msg, figurinha, som, extras = {}) {
+    const opcoes = { ...extras, ...MSG_STICKER, ...stickerMeta() };
+    return som ? responderFigurinhaComSom(msg, figurinha, opcoes, som) : msg.reply(figurinha, null, opcoes);
+}
+
 async function cmdGet(ctx) {
     await baixarMidia(ctx, { cmd: '/get' });
 }
@@ -33,8 +40,9 @@ async function cmdGet(ctx) {
  * @param {object} ctx  o contexto do comando
  * @param {object} o
  * @param {string} o.cmd  o comando digitado (para a sintaxe)
+ * @param {Buffer} [o.som]  com -sticker: o som da figurinha (Ogg/Opus), do -say do /sticker
  */
-async function baixarMidia({ msg, opts, quotedMsg, senderName }, { cmd }) {
+async function baixarMidia({ msg, opts, quotedMsg, senderName }, { cmd, som = null }) {
     if (!(await opcoesValidas(msg, opts, cmd))) return;
 
     const origem = origemDaMidia(opts, quotedMsg);
@@ -47,7 +55,7 @@ async function baixarMidia({ msg, opts, quotedMsg, senderName }, { cmd }) {
     if (origem.citada) {
         media = await baixarCitada(msg, origem.citada);
         if (!media) return;
-        if (await enviarSemConverter(msg, media, opts)) return;
+        if (await enviarSemConverter(msg, media, opts, som)) return;
         // Áudio só vira áudio: com -ss/-es sai em mp3
         if (tipoDaMidia(media) === 'audio') opts = { ...opts, opt: { ...opts.opt, audio: true } };
     }
@@ -63,7 +71,7 @@ async function baixarMidia({ msg, opts, quotedMsg, senderName }, { cmd }) {
     try {
         // Figurinha de um link sem vídeo (matéria, post de foto): a prévia do link
         const previa = opts.opt.sticker ? origem.doLink : null;
-        await converterEEnviar({ msg, opts, senderName, url: origem.url, media, previa });
+        await converterEEnviar({ msg, opts, senderName, url: origem.url, media, previa, som });
     } finally {
         getEmAndamento--;
     }
@@ -200,7 +208,7 @@ function tipoDaMidia(media) {
  * veio) ou que não serve para o pedido.
  * @returns {Promise<boolean>} true = já respondeu
  */
-async function enviarSemConverter(msg, media, opts) {
+async function enviarSemConverter(msg, media, opts, som = null) {
     const tipo = tipoDaMidia(media);
     const corte = opts.given.has('startSec') || opts.given.has('endSec');
     const { audio, sticker } = opts.opt;
@@ -216,7 +224,7 @@ async function enviarSemConverter(msg, media, opts) {
     }
 
     if (tipo === 'imagem' && sticker) {
-        await msg.reply(await enquadrarSticker(media), null, { ...MSG_STICKER, ...stickerMeta() });
+        await enviarFigurinha(msg, await enquadrarSticker(media), som);
         return true;
     }
 
@@ -253,7 +261,7 @@ function procurarNoCache(url, trecho) {
 // A extensão da mídia respondida, pelo mimetype (o ffmpeg olha o conteúdo, não o nome)
 const extensaoDe = (media) => String(media.mimetype).split(/[/;]/)[1]?.replace(/[^a-z0-9]/gi, '') || 'bin';
 
-async function converterEEnviar({ msg, opts, senderName, url, media, previa }) {
+async function converterEEnviar({ msg, opts, senderName, url, media, previa, som = null }) {
     // Aleatório: com Date.now() dois /get no mesmo milissegundo usariam os mesmos arquivos
     const id = crypto.randomUUID();
     let originalFile = null;
@@ -386,8 +394,8 @@ async function converterEEnviar({ msg, opts, senderName, url, media, previa }) {
             }
 
             if (isSticker) {
-                printInfo(`> Enviando a mídia como sticker para '${senderName}'`);
-                await msg.reply(saida, null, { linkPreview: false, ...MSG_STICKER, ...stickerMeta() });
+                printInfo(`> Enviando a mídia como sticker${som ? ' com som' : ''} para '${senderName}'`);
+                await enviarFigurinha(msg, saida, som, { linkPreview: false });
             } else {
                 printInfo(`> Enviando a mídia ${outputFile} para '${senderName}'`);
                 await msg.reply(saida, null, { linkPreview: false, ...MSG_DOCUMENTO, ...stickerMeta() });
@@ -401,7 +409,7 @@ async function converterEEnviar({ msg, opts, senderName, url, media, previa }) {
         // O WhatsApp só edita texto: a mídia vai à parte e o aviso vira a confirmação
         await concluirAviso(msg, aviso, `✅ ${isSticker ? 'Sticker criado' : 'Mídia baixada'} com sucesso!`, { linkPreview: false });
     } catch (e) {
-        if (e.aoBaixar && previa && (await stickerDaPrevia(msg, previa, aviso, e))) return;
+        if (e.aoBaixar && previa && (await stickerDaPrevia(msg, previa, aviso, e, som))) return;
         printError(e.message);
         await concluirAviso(msg, aviso, formatarErroComando(e), { linkPreview: false });
     } finally {
@@ -478,13 +486,13 @@ function erroAoBaixar(mensagem, opcoes) {
  * para o link (como o /sticker fazia antes de baixar o vídeo).
  * @returns {Promise<boolean>} true = a figurinha foi enviada
  */
-async function stickerDaPrevia(msg, citada, aviso, motivo) {
+async function stickerDaPrevia(msg, citada, aviso, motivo, som = null) {
     try {
         const thumb = await thumbnailDoLink(citada);
         if (!thumb) return false;
 
         printInfo(`/sticker: sem o vídeo do link (${motivo.message}); usando a prévia`);
-        await msg.reply(await enquadrarSticker(thumb), null, { ...MSG_STICKER, ...stickerMeta() });
+        await enviarFigurinha(msg, await enquadrarSticker(thumb), som);
         if (aviso) await concluirAviso(msg, aviso, '✅ Sticker criado com sucesso!', { linkPreview: false });
         return true;
     } catch (err) {

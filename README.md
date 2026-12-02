@@ -25,7 +25,7 @@ start with `/`.
 - 👀 Monitors up to 5 contacts, with a configurable interval, a bounded history of observed
   last-seen times and online alerts: [`/monitor`](docs/comandos/monitor.md)
 - Downloads videos with yt-dlp and ffmpeg: [`/get`](docs/comandos/get.md)
-- Makes stickers: [`/sticker`](docs/comandos/sticker.md)
+- Makes stickers, including stickers with sound in an ElevenLabs voice: [`/sticker`](docs/comandos/sticker.md)
 - Shows the profile picture of a contact or group: [`/profile`](docs/comandos/profile.md)
 - Writes text in big ASCII letters: [`/ascii`](docs/comandos/ascii.md)
 - Draws images and animated GIFs with GPT Image: [`/desenhe`](docs/comandos/desenhe.md)
@@ -169,7 +169,7 @@ level.
 | [`/set`](docs/comandos/set.md) | `/config` | ✅ | Lists and changes the settings; `-a`/`-rem` add and remove list items (e.g. `bot.admins` and `bot.users`) |
 | [`/show`](docs/comandos/show.md) |  | ✅ | In private, lists the cache; shows deleted messages again, edits (`-e`), statuses (`-s`) and removed or changed reactions (`-r`); `-q` searches (text or regex) and `-mask` hides phone numbers |
 | [`/stats`](docs/comandos/stats.md) | | ✅ | Ranking for this chat or another (`/Group/`): who talks, deletes and edits the most, peak hours; `-me` for yours, `-l` lists the chats, `-flush` deletes |
-| [`/sticker`](docs/comandos/sticker.md) |  | | A sticker from an image, video or link (the `/get -st`); with `-txt`, an animated text sticker |
+| [`/sticker`](docs/comandos/sticker.md) |  | | A sticker from an image, video or link (the `/get -st`); with `-txt`, an animated text sticker; with `-say`, a sticker with sound in an ElevenLabs voice |
 | [`/tempo`](docs/comandos/tempo.md) | `/weather` | | Current weather and the day's max/min (Open-Meteo); `/tempo 16d` shows up to 16 days, including today; without a city it uses `tempo.city` |
 | [`/tldr`](docs/comandos/tldr.md) | `/resumo` | ✅ | Summarizes the chat conversation with ChatGPT (`2h`, `300`...) |
 | [`/todos`](docs/comandos/todos.md) | `/todes` | ✅ | Mentions everyone in the group |

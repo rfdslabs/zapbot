@@ -186,6 +186,61 @@ async function criarVozDaNota(msg, pedido, quotedMsg) {
     await msg.reply(`✅ Voz *${nome}* criada na ElevenLabs.\n💡 _/say ${nome} <texto>_`);
 }
 
+/**
+ * A fala de "<voz> <texto> [idioma]": acha a voz, separa o idioma, traduz (fora do português) e
+ * gera o áudio na ElevenLabs. Os erros de uso (voz que não existe, texto longo...) já são
+ * respondidos aqui; o erro da ElevenLabs é lançado, para quem chamou responder.
+ * @param {object} o
+ * @param {object} o.msg
+ * @param {string} o.pedido      o que foi digitado: "<voz> <texto> [idioma]"
+ * @param {string} o.respondido  o texto que vale quando nenhum é digitado ('' : nenhum)
+ * @param {string} o.cmd         o comando, nas mensagens ("/say", "/sticker -say")
+ * @param {string} o.uso         a mensagem de uso, quando falta a voz ou o texto
+ * @returns {Promise<{ audio: Buffer, texto: string } | null>}  Ogg/Opus e o texto como foi pedido
+ *   (antes da tradução); null: já respondeu o erro
+ */
+async function gerarFala({ msg, pedido, respondido, cmd, uso }) {
+    // A primeira palavra é a voz; o resto (com as quebras de linha) é o texto
+    const [, pedida = '', digitado = ''] = String(pedido ?? '').trim().match(/^(\S+)\s*([\s\S]*)$/) ?? [];
+    const { texto: semIdioma, idioma: pedidoDeIdioma } = separarIdioma(digitado.trim(), Boolean(respondido));
+    const idioma = pedidoDeIdioma ?? IDIOMA_PADRAO;
+    const original = semIdioma || respondido;
+    let texto = original;
+    const { vozes } = await vozesDoSay();
+
+    if (!pedida || (!texto && vozes.has(pedida.toLowerCase()))) {
+        await msg.reply(`${uso}\n${linhaDeVozes(vozes)}`);
+        return null;
+    }
+    const voz = vozes.get(pedida.toLowerCase());
+    if (!voz) {
+        await msg.reply(`❌ Não tenho a voz "${pedida}".\n${linhaDeVozes(vozes)}`);
+        return null;
+    }
+    const maximo = getSetting('elevenlabs.maxChars');
+    if (texto.length > maximo) {
+        await msg.reply(`❌ O texto tem ${texto.length} caracteres: o ${cmd} aceita até ${maximo} (setting elevenlabs.maxChars).`);
+        return null;
+    }
+
+    // Sem aviso de "Processando": a mídia não edita o aviso, e apagá-lo deixa um "mensagem apagada" no chat
+    if (idioma !== IDIOMA_PADRAO) {
+        try {
+            texto = await traduzir(texto, idioma);
+        } catch (err) {
+            await msg.reply(erroOpenAi(err, cmd));
+            return null;
+        }
+        // A tradução pode sair maior que o original
+        if (texto.length > maximo) {
+            await msg.reply(`❌ A tradução tem ${texto.length} caracteres: o ${cmd} aceita até ${maximo} (setting elevenlabs.maxChars).`);
+            return null;
+        }
+    }
+    const audio = await sintetizarFala({ cmd, vozId: voz.id, texto, idioma });
+    return { audio, texto: original };
+}
+
 async function cmdSay({ msg, args, quotedMsg }) {
     if (!chaveElevenLabs()) {
         await msg.reply(SEM_CHAVE('/say'));
@@ -204,48 +259,12 @@ async function cmdSay({ msg, args, quotedMsg }) {
             return;
         }
 
-        // A primeira palavra é a voz; o resto (com as quebras de linha) é o texto
-        const [, pedida = '', digitado = ''] = entrada.match(/^(\S+)\s*([\s\S]*)$/) ?? [];
-        const respondido = String(quotedMsg?.body ?? '').trim();
-        const { texto: semIdioma, idioma: pedido } = separarIdioma(digitado.trim(), Boolean(respondido));
-        const idioma = pedido ?? IDIOMA_PADRAO;
-        let texto = semIdioma || respondido;
-        const { vozes } = await vozesDoSay();
-
-        if (!pedida || (!texto && vozes.has(pedida.toLowerCase()))) {
-            await msg.reply(`${USO}\n${linhaDeVozes(vozes)}`);
-            return;
-        }
-        const voz = vozes.get(pedida.toLowerCase());
-        if (!voz) {
-            await msg.reply(`❌ Não tenho a voz "${pedida}".\n${linhaDeVozes(vozes)}`);
-            return;
-        }
-        const maximo = getSetting('elevenlabs.maxChars');
-        if (texto.length > maximo) {
-            await msg.reply(`❌ O texto tem ${texto.length} caracteres: o /say aceita até ${maximo} (setting elevenlabs.maxChars).`);
-            return;
-        }
-
-        // Sem aviso de "Processando": a mídia não edita o aviso, e apagá-lo deixa um "mensagem apagada" no chat
-        if (idioma !== IDIOMA_PADRAO) {
-            try {
-                texto = await traduzir(texto, idioma);
-            } catch (err) {
-                await msg.reply(erroOpenAi(err, '/say'));
-                return;
-            }
-            // A tradução pode sair maior que o original
-            if (texto.length > maximo) {
-                await msg.reply(`❌ A tradução tem ${texto.length} caracteres: o /say aceita até ${maximo} (setting elevenlabs.maxChars).`);
-                return;
-            }
-        }
-        const fala = await sintetizarFala({ cmd: '/say', vozId: voz.id, texto, idioma });
-        await msg.reply(new MessageMedia('audio/ogg; codecs=opus', fala.toString('base64'), 'say.ogg'), null, { sendAudioAsVoice: true });
+        const fala = await gerarFala({ msg, pedido: entrada, respondido: String(quotedMsg?.body ?? '').trim(), cmd: '/say', uso: USO });
+        if (!fala) return;
+        await msg.reply(new MessageMedia('audio/ogg; codecs=opus', fala.audio.toString('base64'), 'say.ogg'), null, { sendAudioAsVoice: true });
     } catch (err) {
         await msg.reply(erroElevenLabs(err));
     }
 }
 
-module.exports = { cmdSay };
+module.exports = { cmdSay, gerarFala };

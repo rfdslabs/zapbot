@@ -1763,9 +1763,9 @@
         },
         {
             "cmd": "/sticker",
-            "usage": "/sticker [OPÇÃO]... [url]  (ou respondendo uma imagem, vídeo ou link)  ou  /sticker -txt <texto> [-bg <cor>] [-fg <cor>]",
+            "usage": "/sticker [OPÇÃO]... [url]  (ou respondendo uma figurinha, imagem, vídeo ou link)  ou  /sticker -txt <texto> [-bg <cor>] [-fg <cor>]  [-say <voz> <texto> [idioma]]",
             "aliases": [],
-            "help": "Cria uma figurinha: é o /get -sticker. Da URL ou do link respondido, baixa o vídeo; sem vídeo, usa a prévia do link. De um vídeo, até 6 s com recorte quadrado no meio, no trecho do -ss e do -es. De uma imagem, o recorte quadrado no meio. Com -txt, uma figurinha animada com o texto, piscando entre as cores do -fg e do -bg.",
+            "help": "Cria uma figurinha: é o /get -sticker. Da URL ou do link respondido, baixa o vídeo; sem vídeo, usa a prévia do link. De um vídeo, até 6 s com recorte quadrado no meio, no trecho do -ss e do -es. De uma imagem, o recorte quadrado no meio. Com -txt, uma figurinha animada com o texto, piscando entre as cores do -fg e do -bg. Com -say, a figurinha com som: o texto falado por uma voz da ElevenLabs (as do /say) toca quando a figurinha é tocada; respondendo uma figurinha, ela volta igual, com o som.",
             "cmd_opts": [
                 {
                     "opts": [
@@ -1793,6 +1793,15 @@
                         "<texto>"
                     ],
                     "desc": "Figurinha animada com o texto (até 200 caracteres), que pisca trocando as cores do -fg e do -bg a cada meio segundo. Não combina com -ss, -es, -v nem URL. Ex: /sticker -txt \"Bom dia!\", /sticker -txt Partiu? -bg \"#C0392B\" -fg \"#FFFFFF\""
+                },
+                {
+                    "opts": [
+                        "say"
+                    ],
+                    "values": [
+                        "<voz> <texto> [idioma]"
+                    ],
+                    "desc": "Figurinha com som: o texto falado pela voz da ElevenLabs (as do /say, com o idioma no fim) toca quando a figurinha é tocada. Vai até o fim da linha, como o -txt. A imagem é a de sempre (a figurinha, foto, vídeo ou link respondido, ou a URL); com -txt, a figurinha de texto; sem imagem, o texto falado vira a figurinha de texto. Só para admins. Onde o WhatsApp ainda não aceita figurinha com som, o som vai logo depois, como nota de voz. Ex: /sticker -say lula bom dia (respondendo uma figurinha), /sticker -txt Fodase! -say bozo tá ok?"
                 },
                 {
                     "opts": [
