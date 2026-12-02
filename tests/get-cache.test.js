@@ -245,8 +245,8 @@ describe('/get (/download)', () => {
 
     test('opção desconhecida é recusada (sem isto, viraria a URL)', async () => {
         assert.deepEqual(await bot.responder(`/get -x ${URL}`), ['❌ Opção desconhecida: -x\n💡 _Veja as opções com /get -h_']);
-        assert.deepEqual(await bot.responder('/sticker -a', { citada: bot.criarMensagem({ texto: URL, de: OUTRO.jid }) }),
-            ['❌ Opção desconhecida: -a\n💡 _Veja as opções com /sticker -h_']);
+        assert.deepEqual(await bot.responder('/sticker -x', { citada: bot.criarMensagem({ texto: URL, de: OUTRO.jid }) }),
+            ['❌ Opção desconhecida: -x\n💡 _Veja as opções com /sticker -h_']);
         assert.deepEqual(processos.chamadas, []);
     });
 

@@ -1763,9 +1763,9 @@
         },
         {
             "cmd": "/sticker",
-            "usage": "/sticker [OPÇÃO]... [url]  (ou respondendo uma figurinha, imagem, vídeo ou link)  ou  /sticker -txt <texto> [-bg <cor>] [-fg <cor>]  [-say <voz> <texto> [idioma]]",
+            "usage": "/sticker [OPÇÃO]... [url]  (ou respondendo uma figurinha, imagem, vídeo ou link)  ou  /sticker -txt <texto> [-bg <cor>] [-fg <cor>]  [-say <voz> <texto> [idioma] | -a]",
             "aliases": [],
-            "help": "Cria uma figurinha: é o /get -sticker. Da URL ou do link respondido, baixa o vídeo; sem vídeo, usa a prévia do link. De um vídeo, até 6 s com recorte quadrado no meio, no trecho do -ss e do -es. De uma imagem, o recorte quadrado no meio. Com -txt, uma figurinha animada com o texto, piscando entre as cores do -fg e do -bg. Com -say, a figurinha com som: o texto falado por uma voz da ElevenLabs (as do /say) toca quando a figurinha é tocada; respondendo uma figurinha, ela volta igual, com o som.",
+            "help": "Cria uma figurinha: é o /get -sticker. Da URL ou do link respondido, baixa o vídeo; sem vídeo, usa a prévia do link. De um vídeo, até 6 s com recorte quadrado no meio, no trecho do -ss e do -es. De uma imagem, o recorte quadrado no meio. Com -txt, uma figurinha animada com o texto, piscando entre as cores do -fg e do -bg. Com -say, a figurinha com som: o texto falado por uma voz da ElevenLabs (as do /say) toca quando a figurinha é tocada; respondendo uma figurinha, ela volta igual, com o som. Com -a, o som é um áudio: responda o áudio com /sticker -a (o som fica guardado por 10 min) e depois a figurinha, foto, vídeo ou link com /sticker -a.",
             "cmd_opts": [
                 {
                     "opts": [
@@ -1802,6 +1802,14 @@
                         "<voz> <texto> [idioma]"
                     ],
                     "desc": "Figurinha com som: o texto falado pela voz da ElevenLabs (as do /say, com o idioma no fim) toca quando a figurinha é tocada. Vai até o fim da linha, como o -txt. A imagem é a de sempre (a figurinha, foto, vídeo ou link respondido, ou a URL); com -txt, a figurinha de texto; sem imagem, o texto falado vira a figurinha de texto. Só para admins. Onde o WhatsApp ainda não aceita figurinha com som, o som vai logo depois, como nota de voz. Ex: /sticker -say lula bom dia (respondendo uma figurinha), /sticker -txt Fodase! -say bozo tá ok?"
+                },
+                {
+                    "opts": [
+                        "audio",
+                        "a"
+                    ],
+                    "values": [],
+                    "desc": "Figurinha com o som de um áudio, em dois passos: respondendo um áudio (uma nota de voz sua, um arquivo, um encaminhado), guarda o som por 10 min, neste chat e só para você; depois, respondendo uma figurinha (volta igual, com o som), foto, vídeo ou link, usa ele (vale para várias). Respondendo o áudio com -txt ou com uma URL, sai na hora. Até 30 s. Ex: /sticker -a (respondendo o áudio, depois a figurinha), /sticker -a -txt kkkk (respondendo o áudio)"
                 },
                 {
                     "opts": [

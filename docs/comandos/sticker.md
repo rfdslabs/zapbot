@@ -29,6 +29,7 @@ segundos a partir do `-ss` (ou do início). Enquanto baixa e converte, o bot mos
 |---|---|---|
 | `-txt` | `<texto>` | Figurinha animada com o texto, sem precisar responder nada. Veja [Figurinha de texto](#figurinha-de-texto) |
 | `-say` | `<voz> <texto> [idioma]` | Figurinha com som, na voz da ElevenLabs. Veja [Figurinha com som](#figurinha-com-som) |
+| `-audio`, `-a` | | Figurinha com o som de um áudio, em dois passos. Veja [Som de um áudio](#som-de-um-áudio) |
 | `-bg` | `<cor>` | Com `-txt`: a cor de fundo, em `#RRGGBB` (padrão `#FFFFFF`, branco) |
 | `-fg` | `<cor>` | Com `-txt`: a cor da letra, em `#RRGGBB` (padrão `#000000`, preto) |
 | `-startSec`, `-ss` | `<tempo>` | Vídeo: começa neste ponto (padrão 0) e pega os 6 s seguintes. Em segundos (`12`, `1.5`) ou em `min:seg` (`01:12`). Com `-` na frente, conta do final (`-10`) |
@@ -84,3 +85,26 @@ ElevenLabs.
 - **Onde o WhatsApp ainda não aceita** figurinha com som (o recurso é liberado aos poucos, por conta,
   e não vale em canal nem no Status), vai a figurinha e, logo abaixo, o som como nota de voz
   respondendo a ela; o bot avisa o porquê uma vez.
+
+## Som de um áudio
+
+O `-a` põe na figurinha o som de um áudio: uma nota de voz sua, um arquivo de áudio, um
+encaminhado. Como uma mensagem só responde uma outra, são dois passos:
+
+```text
+(reply no áudio)                 /sticker -a
+🔊 Som guardado por 10 min. Agora responda uma figurinha, foto, vídeo ou link com /sticker -a.
+(reply na figurinha)             /sticker -a      → a mesma figurinha, com o som do áudio
+(reply num vídeo)                /sticker -a -ss 3
+
+(reply no áudio)                 /sticker -a -txt kkkk         → na hora: a figurinha de texto com o som
+(reply no áudio)                 /sticker -a https://youtu.be/... → na hora: a figurinha do link com o som
+```
+
+- O som fica guardado **por 10 minutos, neste chat e só para quem o guardou**: num grupo, o áudio de
+  um não vai parar na figurinha de outro. Nesse tempo vale para quantas figurinhas quiser; outro
+  áudio troca o guardado.
+- O áudio é cortado em 30 s e convertido para o formato do som de figurinha (Ogg/Opus).
+- `-a` e `-say` juntos dão erro: a figurinha tem um som só.
+- Onde o WhatsApp ainda não aceita figurinha com som, vale o mesmo do `-say`: o som vai logo abaixo,
+  como nota de voz.

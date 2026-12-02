@@ -61,6 +61,19 @@ function lerTexto(args) {
     };
 }
 
+// O -bg/-fg sem -txt e o -txt com opções de vídeo: responde o erro e devolve false
+async function textoValido(msg, t) {
+    if (t.semTxt) {
+        await msg.reply('❌ O -bg e o -fg são do -txt: /sticker -txt "Bom dia!" -bg "#FFFFFF" -fg "#000000"');
+        return false;
+    }
+    if (t.comVideo) {
+        await msg.reply('❌ O -txt não combina com -ss, -es, -v nem com uma URL: ele faz a figurinha só do texto.');
+        return false;
+    }
+    return true;
+}
+
 async function stickerComTexto(msg, { texto, bg: bgDigitado, fg: fgDigitado }, som = null) {
     const [bg, fg] = [lerCor(bgDigitado), lerCor(fgDigitado)];
     const erro = !texto ? '❌ Informe o texto: /sticker -txt "Bom dia!"'
@@ -89,14 +102,106 @@ async function stickerComTexto(msg, { texto, bg: bgDigitado, fg: fgDigitado }, s
  * /sticker é o /get -sticker: a URL, o link respondido ou a mídia respondida
  * (com -ss, -es e -v). Só o -txt é dele.
  */
+/*
+ * O -a (-audio) antes do -txt (depois dele é texto).
+ * @returns {{ comA: boolean, resto: string }}  resto: o comando sem ele
+ */
+function separarA(args) {
+    const s = String(args ?? '');
+    const txt = s.match(/(^|\s)-txt(?=\s|$)/i);
+    const antes = txt ? s.slice(0, txt.index) : s;
+    const semA = antes.replace(/(^|\s)-(?:a|audio)(?=\s|$)/gi, ' ');
+    if (semA === antes) return { comA: false, resto: s };
+    return { comA: true, resto: `${semA} ${txt ? s.slice(txt.index) : ''}`.replace(/\s+/g, ' ').trim() };
+}
+
 async function cmdSticker(ctx) {
-    const { say, resto } = separarSay(ctx.args);
+    const { say, resto: semSay } = separarSay(ctx.args);
+    const { comA, resto } = separarA(semSay);
+    const comOpcoes = () => ({ ...ctx, args: resto, opts: GetOptFromCommand(resto, definicao()) });
+    if (say !== null && comA) {
+        await ctx.msg.reply('❌ Escolha um som: o -say (a voz da ElevenLabs) ou o -a (um áudio).');
+        return;
+    }
     if (say !== null) {
-        await stickerComSay({ ...ctx, args: resto, opts: GetOptFromCommand(resto, definicao()) }, say);
+        await stickerComSay(comOpcoes(), say);
+        return;
+    }
+    if (comA) {
+        await stickerComAudio(comOpcoes());
         return;
     }
     await stickerSemSom(ctx);
 }
+
+/*
+ * O som guardado pelo /sticker -a (respondendo um áudio), por chat e por pessoa: num grupo, o som
+ * de um não vai parar na figurinha de outro. Vale por SOM_GUARDADO_MS, para quantas figurinhas
+ * quiser; um áudio novo troca o anterior.
+ */
+const SOM_GUARDADO_MS = 10 * 60_000;
+const sonsGuardados = new Map();
+const chaveDoSom = (msg) => `${msg.id?.remote ?? msg.from}|${msg.author ?? msg.from}`;
+
+function somGuardado(msg) {
+    const agora = Date.now();
+    for (const [chave, { ate }] of sonsGuardados) if (ate < agora) sonsGuardados.delete(chave);
+    return sonsGuardados.get(chaveDoSom(msg))?.som ?? null;
+}
+
+const ehAudio = (m) => Boolean(m?.hasMedia) && (['audio', 'ptt'].includes(m.type) || /^audio\//i.test(String(m?._data?.mimetype ?? '')));
+
+const DICA_DO_A = 'Agora responda uma figurinha, foto, vídeo ou link com /sticker -a';
+
+/*
+ * /sticker -a: a figurinha com o som de um áudio, em dois passos. Respondendo um áudio, guarda o
+ * som; depois, respondendo uma figurinha (volta igual, com o som), foto, vídeo ou link, usa ele.
+ * Respondendo o áudio com -txt ou com uma URL, a imagem vem deles e a figurinha sai na hora.
+ */
+async function stickerComAudio(ctx) {
+    const { msg, args, opts, quotedMsg } = ctx;
+    const t = lerTexto(args);
+    if (!(await textoValido(msg, t))) return;
+    const comUrl = opts.argv.some(a => /^https?:\/\//i.test(a));
+
+    let som;
+    if (ehAudio(quotedMsg)) {
+        try {
+            const media = await quotedMsg.downloadMedia();
+            if (!media?.data) throw new Error('ele pode não estar mais disponível no WhatsApp');
+            som = await paraSomDeFigurinha(Buffer.from(media.data, 'base64'));
+        } catch (err) {
+            printError('/sticker -a:', err.message);
+            await msg.reply(`❌ Não consegui usar o áudio: ${err.message}`);
+            return;
+        }
+        if (!t.comTexto && !comUrl) {
+            sonsGuardados.set(chaveDoSom(msg), { som, ate: Date.now() + SOM_GUARDADO_MS });
+            await msg.reply(`🔊 Som guardado por ${SOM_GUARDADO_MS / 60_000} min. ${DICA_DO_A}.`);
+            return;
+        }
+    } else {
+        som = somGuardado(msg);
+        if (!som) {
+            await msg.reply('❌ Nenhum som guardado: responda primeiro um áudio com /sticker -a. ' +
+                `Ele fica guardado por ${SOM_GUARDADO_MS / 60_000} min.`);
+            return;
+        }
+    }
+
+    if (t.comTexto) {
+        await stickerComTexto(msg, t, som);
+        return;
+    }
+    if (!comUrl && !(temImagem(opts, quotedMsg) && !ehAudio(quotedMsg))) {
+        await msg.reply(`❌ Falta a imagem. ${DICA_DO_A} (ou use -txt).`);
+        return;
+    }
+    await baixarMidia({ ...ctx, opts: { ...opts, opt: { ...opts.opt, sticker: true, audio: false } } }, { cmd: '/sticker', som });
+}
+
+// Para os testes
+const limparSonsGuardados = () => sonsGuardados.clear();
 
 const USO_DO_SAY = '❌ Use: /sticker -say <voz> <texto> [idioma], respondendo uma figurinha, foto, vídeo ou link ' +
     '(ou com -txt, ou sozinho: o texto falado vira a figurinha)';
@@ -123,14 +228,7 @@ async function stickerComSay(ctx, say) {
         return;
     }
     const t = lerTexto(args);
-    if (t.semTxt) {
-        await msg.reply('❌ O -bg e o -fg são do -txt: /sticker -txt "Bom dia!" -bg "#FFFFFF" -fg "#000000"');
-        return;
-    }
-    if (t.comVideo) {
-        await msg.reply('❌ O -txt não combina com -ss, -es, -v nem com uma URL: ele faz a figurinha só do texto.');
-        return;
-    }
+    if (!(await textoValido(msg, t))) return;
     const comImagem = !t.comTexto && temImagem(opts, quotedMsg);
     const respondido = t.comTexto ? t.texto : comImagem ? '' : String(quotedMsg?.body ?? '').trim();
 
@@ -158,14 +256,7 @@ async function stickerComSay(ctx, say) {
 async function stickerSemSom(ctx) {
     const { msg, args, opts } = ctx;
     const t = lerTexto(args);
-    if (t.semTxt) {
-        await msg.reply('❌ O -bg e o -fg são do -txt: /sticker -txt "Bom dia!" -bg "#FFFFFF" -fg "#000000"');
-        return;
-    }
-    if (t.comVideo) {
-        await msg.reply('❌ O -txt não combina com -ss, -es, -v nem com uma URL: ele faz a figurinha só do texto.');
-        return;
-    }
+    if (!(await textoValido(msg, t))) return;
     if (t.comTexto) {
         await stickerComTexto(msg, t);
         return;
@@ -175,5 +266,6 @@ async function stickerSemSom(ctx) {
 }
 
 module.exports = {
-    cmdSticker
+    cmdSticker,
+    limparSonsGuardados
 };

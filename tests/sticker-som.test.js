@@ -16,6 +16,7 @@ beforeEach(async () => {
     await bot.reiniciar();
     bot.src('elevenlabs').limparCacheDeVozes();
     bot.src('figurinhaComSom').reiniciarAviso();
+    bot.src('comandos/sticker').limparSonsGuardados();
     await bot.setSetting('elevenlabs.api.key', 'sk_teste');
     rede.responder('get', 'api.elevenlabs.io/v2/voices', VOZES);
     rede.responder('post', 'api.elevenlabs.io/v1/text-to-speech', Buffer.from('OGGDATA'));
@@ -139,3 +140,76 @@ describe('/sticker -say', () => {
         assert.equal(falas().length, 0);
     });
 });
+
+describe('/sticker -a', () => {
+    const AUDIO = { mimetype: 'audio/ogg; codecs=opus', data: Buffer.from('minha-voz').toString('base64') };
+    const audio = (opcoes = {}) => criarMensagem({ tipo: 'ptt', midia: AUDIO, ...opcoes });
+    const figurinha = (opcoes = {}) => criarMensagem({ tipo: 'sticker', midia: FIGURINHA, ...opcoes });
+    const entradasDoFfmpeg = () => bot.processos.chamadas.filter(c => c.bin.endsWith('ffmpeg'));
+
+    test('em dois passos: guarda o som do áudio e põe na figurinha respondida (vale para várias)', async () => {
+        const [guardado] = await responder('/sticker -a', audio());
+        assert.match(guardado.texto, /^🔊 Som guardado por 10 min\. Agora responda uma figurinha/);
+        assert.equal(entradasDoFfmpeg().length, 1, 'o áudio já foi convertido');
+
+        const enviadas = await responder('/sticker -a', figurinha());
+        assert.ok(ehFigurinha(enviadas[0]));
+        assert.equal(enviadas[0].content.data, FIGURINHA.data, 'a figurinha volta igual');
+        assert.ok(ehNotaDeVoz(enviadas[1]));
+
+        // O som continua guardado
+        assert.ok(ehFigurinha((await responder('/sticker -a', figurinha()))[0]));
+        assert.equal(falas().length, 0, 'não usa a ElevenLabs');
+    });
+
+    test('sem som guardado: explica os dois passos', async () => {
+        const [r] = await responder('/sticker -a', figurinha());
+        assert.match(r.texto, /Nenhum som guardado: responda primeiro um áudio com \/sticker -a/);
+    });
+
+    test('o som guardado vence em 10 min', async () => {
+        await responder('/sticker -a', audio());
+        const agora = Date.now;
+        Date.now = () => agora() + 10 * 60_000 + 1;
+        try {
+            assert.match((await responder('/sticker -a', figurinha()))[0].texto, /Nenhum som guardado/);
+        } finally {
+            Date.now = agora;
+        }
+    });
+
+    test('o som é de quem guardou: num grupo, o de um não vai para a figurinha de outro', async () => {
+        await bot.setSetting('bot.users', []);
+        await bot.responder('/bot +v /Fulano/', { chat: bot.DONO.jid });
+        await responder('/sticker -a', audio());
+        const [r] = await bot.entregar(criarMensagem({ texto: '/sticker -a', de: bot.OUTRO.jid, citada: figurinha() }));
+        assert.match(r.texto, /Nenhum som guardado/);
+    });
+
+    test('respondendo o áudio com -txt: a figurinha de texto com o som, na hora', async () => {
+        const enviadas = await responder('/sticker -a -txt kkkk', audio());
+        assert.ok(ehFigurinha(enviadas[0]));
+        assert.ok(ehNotaDeVoz(enviadas[1]));
+        assert.ok(sharp.entradas.some(e => JSON.stringify(e).includes('kkkk')));
+        // Não guardou: o próximo -a numa figurinha não tem som
+        assert.match((await responder('/sticker -a', figurinha()))[0].texto, /Nenhum som guardado/);
+    });
+
+    test('-a só, sem imagem: pede a imagem', async () => {
+        await responder('/sticker -a', audio());
+        const [r] = await bot.executar('/sticker -a');
+        assert.match(r.texto, /Falta a imagem/);
+    });
+
+    test('-a com -say: um som só', async () => {
+        const [r] = await responder('/sticker -a -say lula oi', figurinha());
+        assert.match(r.texto, /Escolha um som/);
+        assert.equal(falas().length, 0);
+    });
+
+    test('depois do -txt, "-a" é texto', async () => {
+        await bot.executar('/sticker -txt eu e -a');
+        assert.ok(sharp.entradas.some(e => JSON.stringify(e).includes('eu e -a')));
+    });
+});
+
